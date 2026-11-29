@@ -1,3 +1,7 @@
+import type { ModelVersion } from '@/types/model-version'
+import { createMockTraining, listMockTraining } from '@/mocks/training.mock'
+import { trainingRequestSchema, type TrainingConfig } from '@/types/training'
+import { DATASET_SIZE_LIMIT, datasetInputSchema, datasetSchema, type DatasetInput } from '@/types/dataset'
 import { assessmentDefinitionSchema, assessmentInputSchema, type AssessmentInput, questionInputSchema, type QuestionInput } from '@/types/assessment-definition'
 import { trackSchema, type TrackInput } from '@/types/academic-track'
 import { z } from 'zod'
@@ -6,6 +10,9 @@ import { env } from '@/lib/env'
 
 const records = z.array(programSchema.extend({
   id: z.string(),
+  dataset: datasetSchema.optional(),
+  activeModelId: z.string().optional(),
+  training: z.array(trainingRequestSchema).default([]),
   assessments: z.array(assessmentDefinitionSchema).default([]),
   tracks: z.array(trackSchema.extend({ id: z.string() })).default([]),
 }))
@@ -40,6 +47,7 @@ export const programService = {
     const key = storageKey(institutionId)
     const programs = read(key)
     const parent = programs.find(program => program.id === id)
+    if (parent?.dataset) throw new Error('Hapus dataset pada program ini terlebih dahulu.')
     if (parent?.assessments.length) throw new Error('Hapus asesmen pada program ini terlebih dahulu.')
     if (parent?.tracks.length) {
       throw new Error('Hapus track pada program ini terlebih dahulu.')
@@ -79,6 +87,32 @@ export const trackService = {
 }
 
 export const assessmentService = {
+  async findNames(institutionId: string, assessmentIds: string[]) {
+    const requested = new Set(assessmentIds)
+    return new Map(read(storageKey(institutionId)).flatMap(program => program.assessments
+      .filter(assessment => requested.has(assessment.id))
+      .map(assessment => [assessment.id, assessment.name] as const)))
+  },
+  async getPublished(institutionId: string, assessmentId: string) {
+    for (const program of read(storageKey(institutionId))) {
+      const assessment = program.assessments.find(item => item.id === assessmentId && item.status === 'published')
+      if (assessment) return assessment
+    }
+    return null
+  },
+  async listPublished(institutionId: string) {
+    return read(storageKey(institutionId))
+      .flatMap(program => program.assessments
+        .filter(assessment => assessment.status === 'published')
+        .map(assessment => ({
+          id: assessment.id,
+          name: assessment.name,
+          instructions: assessment.instructions,
+          programName: program.name,
+          questionCount: assessment.questions.length,
+        })))
+      .sort((a, b) => a.name.localeCompare(b.name, 'id'))
+  },
   async list(institutionId: string, programId: string) {
     return readParent(institutionId, programId).parent.assessments.sort((a, b) => a.name.localeCompare(b.name, 'id'))
   },
@@ -137,5 +171,77 @@ export const questionService = {
     const { assessment, persist } = editableAssessment(institutionId, programId, assessmentId)
     assessment.questions = assessment.questions.filter(item => item.id !== id)
     persist()
+  },
+}
+
+
+export const datasetService = {
+  async get(institutionId: string, programId: string) {
+    const { parent } = readParent(institutionId, programId)
+    return parent.dataset ?? null
+  },
+  async save(institutionId: string, programId: string, input: DatasetInput) {
+    const { key, programs, parent } = readParent(institutionId, programId)
+    const values = datasetInputSchema.parse(input)
+    const labels = new Set(parent.tracks.map(track => track.name))
+    if (values.rows.some(row => !labels.has(row.label))) {
+      throw new Error('Jalur peminatan telah berubah. Periksa ulang file CSV.')
+    }
+    const dataset = { ...values, savedAt: new Date().toISOString() }
+    const serialized = JSON.stringify(dataset)
+    if (new Blob([serialized]).size > DATASET_SIZE_LIMIT * 2) throw new Error('Dataset terlalu besar untuk penyimpanan demo.')
+    parent.dataset = dataset
+    localStorage.setItem(key, JSON.stringify(programs))
+    return dataset
+  },
+  async remove(institutionId: string, programId: string) {
+    const { key, programs, parent } = readParent(institutionId, programId)
+    delete parent.dataset
+    localStorage.setItem(key, JSON.stringify(programs))
+  },
+}
+
+
+export const trainingService = {
+  async list(institutionId: string, programId: string) {
+    const { parent } = readParent(institutionId, programId)
+    return listMockTraining(parent.training)
+  },
+  async start(institutionId: string, programId: string, config: TrainingConfig) {
+    const { key, programs, parent } = readParent(institutionId, programId)
+    const request = createMockTraining(parent.training, config)
+    parent.training.unshift(request)
+    localStorage.setItem(key, JSON.stringify(programs))
+    return listMockTraining(parent.training)
+  },
+}
+
+
+function completedModels(requests: Parameters<typeof listMockTraining>[0], activeId?: string): ModelVersion[] {
+  const completed = listMockTraining(requests).filter(run => run.status === 'completed')
+  return completed.map(({ status: _status, progress: _progress, ...request }, index) => ({
+    ...request,
+    version: completed.length - index,
+    active: request.id === activeId,
+  }))
+}
+
+export const modelService = {
+  async list(institutionId: string, programId: string) {
+    const { parent } = readParent(institutionId, programId)
+    return completedModels(parent.training, parent.activeModelId)
+  },
+  async setActive(institutionId: string, programId: string, nextId?: string, expectedActiveId?: string) {
+    const { key, programs, parent } = readParent(institutionId, programId)
+    const versions = completedModels(parent.training, parent.activeModelId)
+    const current = versions.find(model => model.active)?.id
+    if (current !== expectedActiveId && current !== nextId) {
+      throw new Error('Versi aktif sudah berubah. Tinjau ulang sebelum melanjutkan.')
+    }
+    if (nextId && !versions.some(model => model.id === nextId)) throw new Error('Versi model belum tersedia.')
+
+    parent.activeModelId = nextId
+    localStorage.setItem(key, JSON.stringify(programs))
+    return completedModels(parent.training, nextId)
   },
 }

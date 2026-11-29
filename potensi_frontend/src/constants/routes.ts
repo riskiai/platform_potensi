@@ -11,6 +11,11 @@ export const ROUTES = {
     dashboard: '/owner',
     institutionRequests: '/owner/permintaan-institusi',
     institutions: '/owner/institusi',
+    questions: '/owner/bank-soal',
+    datasets: '/owner/dataset',
+    training: '/owner/training-model',
+    evaluation: '/owner/evaluasi-model',
+    models: '/owner/model',
     monitoring: '/owner/monitoring',
     profile: '/owner/profil',
   },
@@ -21,12 +26,7 @@ export const ROUTES = {
     programs: '/admin/program-akademik',
     tracks: '/admin/track-akademik',
     assessments: '/admin/assessment',
-    questions: '/admin/bank-soal',
     participants: '/admin/peserta',
-    datasets: '/admin/dataset',
-    training: '/admin/training-model',
-    evaluation: '/admin/evaluasi-model',
-    models: '/admin/model',
     results: '/admin/hasil-rekomendasi',
     settings: '/admin/pengaturan',
   },
@@ -38,3 +38,6 @@ export const ROUTES = {
     profile: '/peserta/profil',
   },
 } as const
+
+export const participantAssessmentResultPath = (assessmentId: string) =>
+  ROUTES.participant.history + '/' + encodeURIComponent(assessmentId)

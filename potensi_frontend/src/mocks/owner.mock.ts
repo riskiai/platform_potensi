@@ -1,5 +1,6 @@
 import type { OwnerService } from '@/services/owner.service'
 import type { Tenant, TenantAdminInput, TenantInput } from '@/types/owner'
+import { MOCK_DEMO_INSTITUTION } from './fixtures/users'
 import { registrations, reviewRegistration } from './registration.mock'
 import { delay } from './utils'
 
@@ -41,7 +42,15 @@ function allTenants(): Tenant[] {
     contact: item.details?.admin ?? { email: item.email },
     type: 'external' as const, status: 'active' as const, createdAt: item.timeline.at(-1)?.at ?? item.submittedAt,
   }))
-  return [...readList(TENANTS_KEY, seedTenants), ...approved].map(item => ({ ...item, status: mockTenantStatus(item.id, item.status) }))
+  const demoTenant: Tenant = {
+    id: MOCK_DEMO_INSTITUTION.institutionId,
+    name: MOCK_DEMO_INSTITUTION.institutionName,
+    phone: null,
+    type: 'external',
+    status: 'active',
+    createdAt: null,
+  }
+  return [...readList(TENANTS_KEY, seedTenants), demoTenant, ...approved].map(item => ({ ...item, status: mockTenantStatus(item.id, item.status) }))
 }
 
 function nextId() {

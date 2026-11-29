@@ -6,6 +6,11 @@ import type { AuthUser } from '@/types/auth'
  */
 export const MOCK_PASSWORD = 'password'
 
+export const MOCK_DEMO_INSTITUTION = {
+  institutionId: 'kampus-demo',
+  institutionName: 'Universitas Demo',
+}
+
 export const MOCK_USERS: AuthUser[] = [
   {
     id: 'u-owner-1',
@@ -18,15 +23,13 @@ export const MOCK_USERS: AuthUser[] = [
     name: 'Admin Institusi (Demo)',
     email: 'admin@kampus.test',
     role: 'institution_admin',
-    institutionId: 'kampus-demo',
-    institutionName: 'Universitas Demo',
+    ...MOCK_DEMO_INSTITUTION,
   },
   {
     id: 'u-participant-1',
     name: 'Peserta (Demo)',
     email: 'peserta@kampus.test',
     role: 'participant',
-    institutionId: 'kampus-demo',
-    institutionName: 'Universitas Demo',
+    ...MOCK_DEMO_INSTITUTION,
   },
 ]

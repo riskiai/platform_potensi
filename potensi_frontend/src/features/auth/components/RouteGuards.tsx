@@ -19,7 +19,13 @@ export function ProtectedRoute({ allow }: { allow?: UserRole[] }) {
 /** Halaman tamu (login, dll.): user yang sudah login diarahkan ke dashboard-nya. */
 export function GuestRoute() {
   const { status, user } = useAuth()
+  const location = useLocation()
+
   if (status === 'loading') return <FullPageLoader />
-  if (user) return <Navigate to={ROLE_HOME[user.role]} replace />
-  return <Outlet />
+  if (!user) return <Outlet />
+
+  const home = ROLE_HOME[user.role]
+  const from = (location.state as { from?: unknown } | null)?.from
+  const target = typeof from === 'string' && (from === home || from.startsWith(home + '/')) ? from : home
+  return <Navigate to={target} replace />
 }

@@ -1,17 +1,12 @@
 import { createBrowserRouter, type RouteObject } from 'react-router-dom'
 import { ROUTES } from '@/constants/routes'
 import type { UserRole } from '@/types/auth'
-import { DashboardLayout } from '@/components/layout/DashboardLayout'
-import { PublicLayout } from '@/components/layout/PublicLayout'
-import { LandingPage } from '@/features/landing/pages/LandingPage'
-import { RegisterInstitutionPage } from '@/features/registration/pages/RegisterInstitutionPage'
-import { RegistrationStatusPage } from '@/features/registration/pages/RegistrationStatusPage'
 import { NAVIGATION } from '@/components/layout/navigation'
+import { FullPageLoader } from '@/components/shared/FullPageLoader'
 import { ComingSoonPage } from '@/components/shared/ComingSoonPage'
 import { NotFoundPage } from '@/components/shared/NotFoundPage'
 import { RouteErrorPage } from '@/components/shared/RouteErrorPage'
 import { GuestRoute, ProtectedRoute } from '@/features/auth/components/RouteGuards'
-import { LoginPage } from '@/features/auth/pages/LoginPage'
 import { ROLE_HOME } from '@/features/auth/lib/role-home'
 import { ModulePlaceholder } from '@/features/dashboard/pages/ModulePlaceholder'
 
@@ -27,9 +22,17 @@ const ROLE_PHASE: Record<UserRole, string> = {
  * Saat halaman asli selesai, ganti `ModulePlaceholder` di `PAGE_OVERRIDES`.
  */
 const PAGE_LAZY: Partial<Record<string, NonNullable<RouteObject['lazy']>>> = {
+  [ROUTES.participant.dashboard]: async () => ({ Component: (await import('@/features/participant/pages/ParticipantDashboardPage')).ParticipantDashboardPage }),
+  [ROUTES.participant.profile]: async () => ({ Component: (await import('@/features/participant/pages/ParticipantProfilePage')).ParticipantProfilePage }),
+  [ROUTES.participant.history]: async () => ({ Component: (await import('@/features/participant/pages/ParticipantAssessmentHistoryPage')).ParticipantAssessmentHistoryPage }),
+  [ROUTES.participant.assessments]: async () => ({ Component: (await import('@/features/participant/pages/ParticipantAssessmentsPage')).ParticipantAssessmentsPage }),
+  [ROUTES.owner.evaluation]: async () => ({ Component: (await import('@/features/owner/pages/ModelEvaluationPage')).ModelEvaluationPage }),
+  [ROUTES.owner.models]: async () => ({ Component: (await import('@/features/owner/pages/ModelManagementPage')).ModelManagementPage }),
+  [ROUTES.owner.training]: async () => ({ Component: (await import('@/features/owner/pages/TrainingPage')).TrainingPage }),
+  [ROUTES.owner.datasets]: async () => ({ Component: (await import('@/features/owner/pages/DatasetsPage')).DatasetsPage }),
   [ROUTES.admin.settings]: async () => ({ Component: (await import('@/features/institution/pages/InstitutionSettingsPage')).InstitutionSettingsPage }),
   [ROUTES.admin.participants]: async () => ({ Component: (await import('@/features/institution/pages/ParticipantsPage')).ParticipantsPage }),
-  [ROUTES.admin.questions]: async () => ({ Component: (await import('@/features/institution/pages/QuestionBankPage')).QuestionBankPage }),
+  [ROUTES.owner.questions]: async () => ({ Component: (await import('@/features/owner/pages/QuestionBankPage')).QuestionBankPage }),
   [ROUTES.admin.assessments]: async () => ({ Component: (await import('@/features/institution/pages/AssessmentsPage')).AssessmentsPage }),
   [ROUTES.admin.tracks]: async () => ({ Component: (await import('@/features/institution/pages/AcademicTracksPage')).AcademicTracksPage }),
   [ROUTES.admin.programs]: async () => ({ Component: (await import('@/features/institution/pages/AcademicProgramsPage')).AcademicProgramsPage }),
@@ -42,6 +45,10 @@ const PAGE_LAZY: Partial<Record<string, NonNullable<RouteObject['lazy']>>> = {
   [ROUTES.owner.profile]: async () => ({ Component: (await import('@/features/owner/pages/OwnerProfilePage')).OwnerProfilePage }),
 }
 
+const loadDashboardLayout = async () => ({
+  Component: (await import('@/components/layout/DashboardLayout')).DashboardLayout,
+})
+
 function roleRoutes(role: UserRole): RouteObject {
   const home = ROLE_HOME[role]
   const items = NAVIGATION[role].flatMap((g) => g.items)
@@ -50,7 +57,7 @@ function roleRoutes(role: UserRole): RouteObject {
     children: [
       {
         path: home,
-        element: <DashboardLayout />,
+        lazy: loadDashboardLayout,
         children: [
           ...items.map((item) => {
             const lazyPage = PAGE_LAZY[item.path]
@@ -64,6 +71,21 @@ function roleRoutes(role: UserRole): RouteObject {
                   ...(lazyPage ? { lazy: lazyPage } : { element: <ModulePlaceholder title={item.label} phase={ROLE_PHASE[role]} /> }),
                 }
           }),
+          ...(role === 'participant'
+            ? [{
+                path: 'riwayat/:assessmentId',
+                handle: { crumb: 'Hasil Asesmen' },
+                lazy: async () => ({ Component: (await import('@/features/participant/pages/ParticipantAssessmentResultPage')).ParticipantAssessmentResultPage }),
+              }, {
+                path: 'assessment/:assessmentId/isi',
+                handle: { crumb: 'Isi Asesmen' },
+                lazy: async () => ({ Component: (await import('@/features/participant/pages/ParticipantAssessmentFormPage')).ParticipantAssessmentFormPage }),
+              }, {
+                path: 'assessment/:assessmentId',
+                handle: { crumb: 'Detail Asesmen' },
+                lazy: async () => ({ Component: (await import('@/features/participant/pages/ParticipantAssessmentDetailPage')).ParticipantAssessmentDetailPage }),
+              }]
+            : []),
           ...(role === 'platform_owner'
             ? [{
                 path: 'institusi/:tenantId',
@@ -78,24 +100,24 @@ function roleRoutes(role: UserRole): RouteObject {
 }
 
 export const router = createBrowserRouter([
-  { errorElement: <RouteErrorPage />, children: appRoutes() },
+  { errorElement: <RouteErrorPage />, HydrateFallback: FullPageLoader, children: appRoutes() },
 ])
 
 function appRoutes(): RouteObject[] {
   return [
   // Halaman publik (navbar + footer)
   {
-    element: <PublicLayout />,
+    lazy: async () => ({ Component: (await import('@/components/layout/PublicLayout')).PublicLayout }),
     children: [
-      { path: ROUTES.home, element: <LandingPage /> },
-      { path: ROUTES.registerInstitution, element: <RegisterInstitutionPage /> },
-      { path: ROUTES.registrationStatus, element: <RegistrationStatusPage /> },
+      { path: ROUTES.home, lazy: async () => ({ Component: (await import('@/features/landing/pages/LandingPage')).LandingPage }) },
+      { path: ROUTES.registerInstitution, lazy: async () => ({ Component: (await import('@/features/registration/pages/RegisterInstitutionPage')).RegisterInstitutionPage }) },
+      { path: ROUTES.registrationStatus, lazy: async () => ({ Component: (await import('@/features/registration/pages/RegistrationStatusPage')).RegistrationStatusPage }) },
     ],
   },
 
   {
     element: <GuestRoute />,
-    children: [{ path: ROUTES.login, element: <LoginPage /> }],
+    children: [{ path: ROUTES.login, lazy: async () => ({ Component: (await import('@/features/auth/pages/LoginPage')).LoginPage }) }],
   },
 
   { path: ROUTES.forgotPassword, element: <ComingSoonPage title="Lupa Kata Sandi" /> },
@@ -111,7 +133,7 @@ function appRoutes(): RouteObject[] {
           element: <ProtectedRoute />,
           children: [
             {
-              element: <DashboardLayout />,
+              lazy: loadDashboardLayout,
               children: [
                 {
                   path: ROUTES.uiKit,

@@ -51,6 +51,16 @@ export const NAVIGATION: Record<UserRole, NavGroup[]> = {
       ],
     },
     {
+      label: 'Machine Learning',
+      items: [
+        { label: 'Bank Soal', path: ROUTES.owner.questions, icon: FileQuestion },
+        { label: 'Dataset', path: ROUTES.owner.datasets, icon: Database },
+        { label: 'Training Model', path: ROUTES.owner.training, icon: Cpu },
+        { label: 'Evaluasi Model', path: ROUTES.owner.evaluation, icon: BarChart3 },
+        { label: 'Manajemen Model', path: ROUTES.owner.models, icon: Boxes },
+      ],
+    },
+    {
       label: 'Sistem',
       items: [
         { label: 'Monitoring', path: ROUTES.owner.monitoring, icon: Activity },
@@ -75,17 +85,7 @@ export const NAVIGATION: Record<UserRole, NavGroup[]> = {
       label: 'Assessment',
       items: [
         { label: 'Manajemen Assessment', path: ROUTES.admin.assessments, icon: ClipboardList },
-        { label: 'Bank Soal', path: ROUTES.admin.questions, icon: FileQuestion },
         { label: 'Peserta', path: ROUTES.admin.participants, icon: Users },
-      ],
-    },
-    {
-      label: 'Machine Learning',
-      items: [
-        { label: 'Dataset', path: ROUTES.admin.datasets, icon: Database },
-        { label: 'Training Model', path: ROUTES.admin.training, icon: Cpu },
-        { label: 'Evaluasi Model', path: ROUTES.admin.evaluation, icon: BarChart3 },
-        { label: 'Manajemen Model', path: ROUTES.admin.models, icon: Boxes },
       ],
     },
     {
