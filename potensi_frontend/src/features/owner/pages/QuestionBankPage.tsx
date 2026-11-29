@@ -2,9 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
-import { ROUTES } from '@/constants/routes'
 import { ConfirmDialog, FormDialog } from '@/components/shared/dialogs'
 import { FormField } from '@/components/shared/FormField'
 import { EmptyState, ErrorState, LoadingState } from '@/components/shared/states'
@@ -14,14 +12,14 @@ import { Card } from '@/components/ui/card'
 import { Textarea } from '@/components/ui/textarea'
 import { assessmentService, questionService } from '@/services/academic-program.service'
 import { questionInputSchema, type AssessmentDefinition, type QuestionInput } from '@/types/assessment-definition'
-import { ProgramWorkspace } from '../components/ProgramWorkspace'
+import { OwnerProgramWorkspace } from '../components/OwnerProgramWorkspace'
 
 type Question = AssessmentDefinition['questions'][number]
 
 export function QuestionBankPage() {
-  return <ProgramWorkspace title="Bank Soal" unavailable="Pengelolaan soal per asesmen menunggu integrasi API admin.">
+  return <OwnerProgramWorkspace title="Bank Soal" unavailable="Pengelolaan soal per asesmen menunggu integrasi API Owner.">
     {(institutionId, programId) => <AssessmentPicker key={programId} institutionId={institutionId} programId={programId} />}
-  </ProgramWorkspace>
+  </OwnerProgramWorkspace>
 }
 
 function AssessmentPicker({ institutionId, programId }: { institutionId: string; programId: string }) {
@@ -32,8 +30,7 @@ function AssessmentPicker({ institutionId, programId }: { institutionId: string;
   if (query.isLoading) return <LoadingState />
   if (query.isError) return <ErrorState onRetry={() => void query.refetch()} />
   const assessment = query.data?.find(item => item.id === selected) ?? query.data?.[0]
-  if (!assessment) return <Card><EmptyState title="Belum ada asesmen" description="Buat asesmen untuk menambahkan pertanyaan."
-    action={<Button asChild><Link to={ROUTES.admin.assessments}>Kelola asesmen</Link></Button>} /></Card>
+  if (!assessment) return <Card><EmptyState title="Belum ada asesmen" description="Admin Institusi perlu membuat draf asesmen sebelum Owner dapat menambahkan soal." /></Card>
   return <>
     <FormField id="question-assessment" label="Asesmen">
       <select id="question-assessment" className="h-11 rounded-md border border-border bg-surface px-3 sm:max-w-sm"

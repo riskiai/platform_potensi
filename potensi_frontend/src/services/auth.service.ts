@@ -1,6 +1,5 @@
 import { env } from '@/lib/env'
 import { apiClient } from '@/services/api-client'
-import { authMockService } from '@/mocks/auth.mock'
 import type { AuthSession, AuthUser, LoginPayload } from '@/types/auth'
 
 /** Kontrak yang dipakai UI. Implementasi HTTP dan mock wajib memenuhi interface ini. */
@@ -71,4 +70,19 @@ function unwrap(raw: unknown): unknown {
   return raw
 }
 
-export const authService: AuthService = env.useMock ? authMockService : authHttpService
+const lazyMockAuthService: AuthService = {
+  async login(payload) {
+    const { authMockService } = await import('@/mocks/auth.mock')
+    return authMockService.login(payload)
+  },
+  async me() {
+    const { authMockService } = await import('@/mocks/auth.mock')
+    return authMockService.me()
+  },
+  async logout() {
+    const { authMockService } = await import('@/mocks/auth.mock')
+    return authMockService.logout()
+  },
+}
+
+export const authService: AuthService = env.useMock ? lazyMockAuthService : authHttpService

@@ -23,7 +23,10 @@ function users() {
     .map(({ id, name, email, institutionId, institutionName }) => ({
       id, name, email, institutionId, institutionName, role: 'participant' as const,
     }))
-  return [...MOCK_USERS.filter(user => user.role !== 'participant'), ...admins, ...learners]
+  const demoAccounts = MOCK_USERS.filter(user =>
+    user.role !== 'participant' && (!user.institutionId || mockTenantStatus(user.institutionId, 'active') === 'active'),
+  )
+  return [...demoAccounts, ...admins, ...learners]
 }
 
 export const authMockService: AuthService = {

@@ -12,7 +12,23 @@ import { programService } from '@/services/academic-program.service'
 
 export function ProgramWorkspace({ title, unavailable, children }: { title: string; unavailable: string; children: (institutionId: string, programId: string) => ReactNode }) {
   const { user } = useAuth()
-  const institutionId = user?.institutionId ?? ''
+  return (
+    <div className="space-y-5">
+      <PageHeader title={title} description={user?.institutionName} />
+      <ProgramPicker institutionId={user?.institutionId ?? ''} unavailable={unavailable}
+        emptyAction={<Button asChild><Link to={ROUTES.admin.programs}>Kelola program akademik</Link></Button>}>
+        {children}
+      </ProgramPicker>
+    </div>
+  )
+}
+
+export function ProgramPicker({ institutionId, unavailable, emptyAction, children }: {
+  institutionId: string
+  unavailable: string
+  emptyAction?: ReactNode
+  children: (institutionId: string, programId: string) => ReactNode
+}) {
   const [selected, setSelected] = useState('')
   const available = programService.available && !!institutionId
   const programs = useQuery({
@@ -24,12 +40,11 @@ export function ProgramWorkspace({ title, unavailable, children }: { title: stri
   const items = programs.data ?? []
   const parent = items.find(program => program.id === selected) ?? items[0]
   return <div className="space-y-5">
-    <PageHeader title={title} description={user?.institutionName} />
     {!available ? <Card><EmptyState title="Data belum tersedia" description={programService.available ? 'Akun belum terhubung ke institusi.' : unavailable} /></Card>
       : programs.isLoading ? <LoadingState label="Memuat program akademik…" />
       : programs.isError ? <ErrorState description="Daftar program gagal dimuat." onRetry={() => void programs.refetch()} />
-      : !parent ? <Card><EmptyState title="Buat program akademik terlebih dahulu" description="Pilih program induk untuk mulai mengelola data."
-        action={<Button asChild><Link to={ROUTES.admin.programs}>Kelola program akademik</Link></Button>} /></Card>
+      : !parent ? <Card><EmptyState title="Belum ada program akademik" description="Admin Institusi perlu menambahkan program terlebih dahulu."
+        action={emptyAction} /></Card>
       : <>
         <FormField id="program-parent" label="Program akademik">
           <select id="program-parent" className="h-11 w-full rounded-md border border-border bg-surface px-3 sm:max-w-sm"
