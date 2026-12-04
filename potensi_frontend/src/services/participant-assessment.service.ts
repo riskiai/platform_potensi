@@ -1,4 +1,5 @@
 import { env } from '@/lib/env'
+import { apiClient } from '@/services/api-client'
 import { z } from 'zod'
 import { assessmentService } from '@/services/academic-program.service'
 
@@ -26,6 +27,20 @@ function readAttempt(scope: Scope) {
 }
 
 async function load(scope: Scope) {
+  if (!env.useMock) {
+    if (!scope.institutionId || !scope.assessmentId) return null
+    const { data } = await apiClient.get(
+      `/institutions/${encodeURIComponent(scope.institutionId)}/assessments/${encodeURIComponent(scope.assessmentId)}/attempt`
+    )
+    const payload = data?.data
+    if (!payload) return null
+    return {
+      assessment: payload.assessment,
+      answers: payload.answers ?? {},
+      submittedAt: payload.submittedAt ?? undefined,
+    }
+  }
+
   const assessment = await assessmentService.getPublished(scope.institutionId, scope.assessmentId)
   if (!assessment) return null
 
@@ -46,7 +61,15 @@ async function loadRequired(scope: Scope) {
 export const participantAssessmentService = {
   load,
   async getResult(scope: Scope) {
-    if (!env.useMock || !scope.institutionId || !scope.participantId) throw new Error('Hasil asesmen belum tersedia.')
+    if (!env.useMock) {
+      if (!scope.institutionId || !scope.assessmentId) throw new Error('Hasil asesmen belum tersedia.')
+      const { data } = await apiClient.get(
+        `/institutions/${encodeURIComponent(scope.institutionId)}/assessments/${encodeURIComponent(scope.assessmentId)}/result`
+      )
+      return data?.data ?? null
+    }
+
+    if (!scope.institutionId || !scope.participantId) throw new Error('Hasil asesmen belum tersedia.')
     const attempt = readAttempt(scope)
     if (!attempt.submittedAt) return null
 
@@ -58,7 +81,15 @@ export const participantAssessmentService = {
     }
   },
   async listHistory(institutionId: string, participantId: string) {
-    if (!env.useMock || !institutionId || !participantId) throw new Error('Riwayat asesmen belum tersedia.')
+    if (!env.useMock) {
+      if (!institutionId) throw new Error('Riwayat asesmen belum tersedia.')
+      const { data } = await apiClient.get(
+        `/institutions/${encodeURIComponent(institutionId)}/attempts/history`
+      )
+      return data?.data ?? []
+    }
+
+    if (!institutionId || !participantId) throw new Error('Riwayat asesmen belum tersedia.')
     const prefix = attemptPrefix + JSON.stringify([institutionId, participantId]).slice(0, -1) + ','
     const submissions = Object.keys(localStorage).filter(key => key.startsWith(prefix)).flatMap(key => {
       const scope = z.tuple([z.string(), z.string(), z.string()]).parse(JSON.parse(key.slice(attemptPrefix.length)))
@@ -79,6 +110,19 @@ export const participantAssessmentService = {
     })).sort((a, b) => b.submittedAt.localeCompare(a.submittedAt))
   },
   async save(scope: Scope, questionId: string, text: string, score: number) {
+    if (!env.useMock) {
+      const { data } = await apiClient.put(
+        `/institutions/${encodeURIComponent(scope.institutionId)}/assessments/${encodeURIComponent(scope.assessmentId)}/attempt/answers`,
+        { questionId, text, score }
+      )
+      const payload = data?.data
+      return {
+        assessment: payload.assessment,
+        answers: payload.answers ?? {},
+        submittedAt: payload.submittedAt ?? undefined,
+      }
+    }
+
     const data = await loadRequired(scope)
     const current = readAttempt(scope)
     if (current.submittedAt) throw new Error('Jawaban sudah dikirim.')
@@ -90,6 +134,18 @@ export const participantAssessmentService = {
     return { ...data, answers: { ...data.answers, [questionId]: answers[questionId]! } }
   },
   async submit(scope: Scope) {
+    if (!env.useMock) {
+      const { data } = await apiClient.post(
+        `/institutions/${encodeURIComponent(scope.institutionId)}/assessments/${encodeURIComponent(scope.assessmentId)}/attempt/submit`
+      )
+      const payload = data?.data
+      return {
+        assessment: payload.assessment,
+        answers: payload.answers ?? {},
+        submittedAt: payload.submittedAt ?? undefined,
+      }
+    }
+
     const data = await loadRequired(scope)
     const current = readAttempt(scope)
     if (current.submittedAt) return { ...data, ...current }

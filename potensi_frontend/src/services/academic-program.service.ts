@@ -7,6 +7,7 @@ import { trackSchema, type TrackInput } from '@/types/academic-track'
 import { z } from 'zod'
 import { programSchema, type AcademicProgram, type ProgramInput } from '@/types/academic-program'
 import { env } from '@/lib/env'
+import { apiClient } from '@/services/api-client'
 
 const records = z.array(programSchema.extend({
   id: z.string(),
@@ -18,7 +19,7 @@ const records = z.array(programSchema.extend({
 }))
 
 function storageKey(institutionId: string) {
-  if (!env.useMock || !institutionId) throw new Error('Data program institusi belum tersedia.')
+  if (!institutionId) throw new Error('Data program institusi belum tersedia.')
   return 'potensi.mock.programs.' + institutionId
 }
 
@@ -26,15 +27,34 @@ function read(key: string) {
   return records.parse(JSON.parse(localStorage.getItem(key) ?? '[]'))
 }
 
+function instPath(institutionId: string) {
+  if (!institutionId) throw new Error('Data program institusi belum tersedia.')
+  return `/institutions/${encodeURIComponent(institutionId)}`
+}
+
 export const programService = {
-  available: env.useMock,
+  available: true,
   async list(institutionId: string): Promise<AcademicProgram[]> {
+    if (!env.useMock) {
+      const { data } = await apiClient.get(`${instPath(institutionId)}/programs`)
+      return data?.data ?? []
+    }
     return read(storageKey(institutionId)).sort((a, b) => a.name.localeCompare(b.name, 'id'))
   },
   async save(institutionId: string, input: ProgramInput, id?: string) {
+    const values = programSchema.parse(input)
+    if (!env.useMock) {
+      const base = `${instPath(institutionId)}/programs`
+      if (id) {
+        await apiClient.put(`${base}/${encodeURIComponent(id)}`, values)
+      } else {
+        await apiClient.post(base, values)
+      }
+      return
+    }
+
     const key = storageKey(institutionId)
     const programs = read(key)
-    const values = programSchema.parse(input)
     if (id && !programs.some(program => program.id === id)) throw new Error('Program sudah dihapus.')
     if (programs.some(program => program.id !== id && program.name.toLowerCase() === values.name.toLowerCase())) {
       throw new Error('Nama program sudah digunakan di institusi ini.')
@@ -44,6 +64,11 @@ export const programService = {
     localStorage.setItem(key, JSON.stringify([...programs.filter(program => program.id !== id), updated]))
   },
   async remove(institutionId: string, id: string) {
+    if (!env.useMock) {
+      await apiClient.delete(`${instPath(institutionId)}/programs/${encodeURIComponent(id)}`)
+      return
+    }
+
     const key = storageKey(institutionId)
     const programs = read(key)
     const parent = programs.find(program => program.id === id)
@@ -56,7 +81,6 @@ export const programService = {
   },
 }
 
-
 function readParent(institutionId: string, programId: string) {
   const key = storageKey(institutionId)
   const programs = read(key)
@@ -67,11 +91,25 @@ function readParent(institutionId: string, programId: string) {
 
 export const trackService = {
   async list(institutionId: string, programId: string) {
+    if (!env.useMock) {
+      const { data } = await apiClient.get(`${instPath(institutionId)}/programs/${encodeURIComponent(programId)}/tracks`)
+      return data?.data ?? []
+    }
     return readParent(institutionId, programId).parent.tracks.sort((a, b) => a.name.localeCompare(b.name, 'id'))
   },
   async save(institutionId: string, programId: string, input: TrackInput, id?: string) {
-    const { key, programs, parent } = readParent(institutionId, programId)
     const values = trackSchema.parse(input)
+    if (!env.useMock) {
+      const base = `${instPath(institutionId)}/programs/${encodeURIComponent(programId)}/tracks`
+      if (id) {
+        await apiClient.put(`${base}/${encodeURIComponent(id)}`, values)
+      } else {
+        await apiClient.post(base, values)
+      }
+      return
+    }
+
+    const { key, programs, parent } = readParent(institutionId, programId)
     if (id && !parent.tracks.some(track => track.id === id)) throw new Error('Track sudah dihapus.')
     if (parent.tracks.some(track => track.id !== id && track.name.toLowerCase() === values.name.toLowerCase())) {
       throw new Error('Nama track sudah digunakan dalam program ini.')
@@ -80,6 +118,11 @@ export const trackService = {
     localStorage.setItem(key, JSON.stringify(programs))
   },
   async remove(institutionId: string, programId: string, id: string) {
+    if (!env.useMock) {
+      await apiClient.delete(`${instPath(institutionId)}/programs/${encodeURIComponent(programId)}/tracks/${encodeURIComponent(id)}`)
+      return
+    }
+
     const { key, programs, parent } = readParent(institutionId, programId)
     parent.tracks = parent.tracks.filter(track => track.id !== id)
     localStorage.setItem(key, JSON.stringify(programs))
@@ -88,12 +131,23 @@ export const trackService = {
 
 export const assessmentService = {
   async findNames(institutionId: string, assessmentIds: string[]) {
+    if (!env.useMock) {
+      const requested = new Set(assessmentIds)
+      const published = await this.listPublished(institutionId)
+      return new Map(published.filter(a => requested.has(a.id)).map(a => [a.id, a.name] as const))
+    }
+
     const requested = new Set(assessmentIds)
     return new Map(read(storageKey(institutionId)).flatMap(program => program.assessments
       .filter(assessment => requested.has(assessment.id))
       .map(assessment => [assessment.id, assessment.name] as const)))
   },
   async getPublished(institutionId: string, assessmentId: string) {
+    if (!env.useMock) {
+      const { data } = await apiClient.get(`${instPath(institutionId)}/assessments/${encodeURIComponent(assessmentId)}/attempt`)
+      return data?.data?.assessment ?? null
+    }
+
     for (const program of read(storageKey(institutionId))) {
       const assessment = program.assessments.find(item => item.id === assessmentId && item.status === 'published')
       if (assessment) return assessment
@@ -101,6 +155,11 @@ export const assessmentService = {
     return null
   },
   async listPublished(institutionId: string) {
+    if (!env.useMock) {
+      const { data } = await apiClient.get(`${instPath(institutionId)}/assessments/published`)
+      return data?.data ?? []
+    }
+
     return read(storageKey(institutionId))
       .flatMap(program => program.assessments
         .filter(assessment => assessment.status === 'published')
@@ -114,11 +173,25 @@ export const assessmentService = {
       .sort((a, b) => a.name.localeCompare(b.name, 'id'))
   },
   async list(institutionId: string, programId: string) {
+    if (!env.useMock) {
+      const { data } = await apiClient.get(`${instPath(institutionId)}/programs/${encodeURIComponent(programId)}/assessments`)
+      return data?.data ?? []
+    }
     return readParent(institutionId, programId).parent.assessments.sort((a, b) => a.name.localeCompare(b.name, 'id'))
   },
   async save(institutionId: string, programId: string, input: AssessmentInput, id?: string) {
-    const { key, programs, parent } = readParent(institutionId, programId)
     const values = assessmentInputSchema.parse(input)
+    if (!env.useMock) {
+      const base = `${instPath(institutionId)}/programs/${encodeURIComponent(programId)}/assessments`
+      if (id) {
+        await apiClient.put(`${base}/${encodeURIComponent(id)}`, values)
+      } else {
+        await apiClient.post(base, values)
+      }
+      return
+    }
+
+    const { key, programs, parent } = readParent(institutionId, programId)
     const existing = parent.assessments.find(row => row.id === id)
     if (id && !existing) throw new Error('Asesmen sudah dihapus.')
     if (existing?.status === 'published') throw new Error('Kembalikan asesmen ke draf sebelum mengubahnya.')
@@ -129,6 +202,14 @@ export const assessmentService = {
     localStorage.setItem(key, JSON.stringify(programs))
   },
   async setStatus(institutionId: string, programId: string, id: string, status: 'draft' | 'published') {
+    if (!env.useMock) {
+      await apiClient.patch(
+        `${instPath(institutionId)}/programs/${encodeURIComponent(programId)}/assessments/${encodeURIComponent(id)}/status`,
+        { status }
+      )
+      return
+    }
+
     const { key, programs, parent } = readParent(institutionId, programId)
     const row = parent.assessments.find(item => item.id === id)
     if (!row) throw new Error('Asesmen sudah dihapus.')
@@ -136,6 +217,11 @@ export const assessmentService = {
     localStorage.setItem(key, JSON.stringify(programs))
   },
   async remove(institutionId: string, programId: string, id: string) {
+    if (!env.useMock) {
+      await apiClient.delete(`${instPath(institutionId)}/programs/${encodeURIComponent(programId)}/assessments/${encodeURIComponent(id)}`)
+      return
+    }
+
     const { key, programs, parent } = readParent(institutionId, programId)
     if (parent.assessments.find(row => row.id === id)?.status === 'published') {
       throw new Error('Kembalikan asesmen ke draf sebelum menghapusnya.')
@@ -144,7 +230,6 @@ export const assessmentService = {
     localStorage.setItem(key, JSON.stringify(programs))
   },
 }
-
 
 function editableAssessment(institutionId: string, programId: string, assessmentId: string) {
   const { key, programs, parent } = readParent(institutionId, programId)
@@ -156,8 +241,18 @@ function editableAssessment(institutionId: string, programId: string, assessment
 
 export const questionService = {
   async save(institutionId: string, programId: string, assessmentId: string, input: QuestionInput, id?: string) {
-    const { assessment, persist } = editableAssessment(institutionId, programId, assessmentId)
     const values = questionInputSchema.parse(input)
+    if (!env.useMock) {
+      const base = `${instPath(institutionId)}/programs/${encodeURIComponent(programId)}/assessments/${encodeURIComponent(assessmentId)}/questions`
+      if (id) {
+        await apiClient.put(`${base}/${encodeURIComponent(id)}`, values)
+      } else {
+        await apiClient.post(base, values)
+      }
+      return
+    }
+
+    const { assessment, persist } = editableAssessment(institutionId, programId, assessmentId)
     if (id) {
       const row = assessment.questions.find(item => item.id === id)
       if (!row) throw new Error('Soal sudah dihapus.')
@@ -168,21 +263,36 @@ export const questionService = {
     persist()
   },
   async remove(institutionId: string, programId: string, assessmentId: string, id: string) {
+    if (!env.useMock) {
+      await apiClient.delete(
+        `${instPath(institutionId)}/programs/${encodeURIComponent(programId)}/assessments/${encodeURIComponent(assessmentId)}/questions/${encodeURIComponent(id)}`
+      )
+      return
+    }
+
     const { assessment, persist } = editableAssessment(institutionId, programId, assessmentId)
     assessment.questions = assessment.questions.filter(item => item.id !== id)
     persist()
   },
 }
 
-
 export const datasetService = {
   async get(institutionId: string, programId: string) {
+    if (!env.useMock) {
+      const { data } = await apiClient.get(`${instPath(institutionId)}/programs/${encodeURIComponent(programId)}/dataset`)
+      return data?.data ?? null
+    }
     const { parent } = readParent(institutionId, programId)
     return parent.dataset ?? null
   },
   async save(institutionId: string, programId: string, input: DatasetInput) {
-    const { key, programs, parent } = readParent(institutionId, programId)
     const values = datasetInputSchema.parse(input)
+    if (!env.useMock) {
+      const { data } = await apiClient.post(`${instPath(institutionId)}/programs/${encodeURIComponent(programId)}/dataset`, values)
+      return data?.data
+    }
+
+    const { key, programs, parent } = readParent(institutionId, programId)
     const labels = new Set(parent.tracks.map(track => track.name))
     if (values.rows.some(row => !labels.has(row.label))) {
       throw new Error('Jalur peminatan telah berubah. Periksa ulang file CSV.')
@@ -195,19 +305,33 @@ export const datasetService = {
     return dataset
   },
   async remove(institutionId: string, programId: string) {
+    if (!env.useMock) {
+      await apiClient.delete(`${instPath(institutionId)}/programs/${encodeURIComponent(programId)}/dataset`)
+      return
+    }
+
     const { key, programs, parent } = readParent(institutionId, programId)
     delete parent.dataset
     localStorage.setItem(key, JSON.stringify(programs))
   },
 }
 
-
 export const trainingService = {
   async list(institutionId: string, programId: string) {
+    if (!env.useMock) {
+      const { data } = await apiClient.get(`${instPath(institutionId)}/programs/${encodeURIComponent(programId)}/training`)
+      return data?.data ?? []
+    }
     const { parent } = readParent(institutionId, programId)
     return listMockTraining(parent.training)
   },
   async start(institutionId: string, programId: string, config: TrainingConfig) {
+    const values = trainingRequestSchema.pick({ datasetReference: true, treeCount: true, evaluationPercent: true }).parse(config)
+    if (!env.useMock) {
+      const { data } = await apiClient.post(`${instPath(institutionId)}/programs/${encodeURIComponent(programId)}/training`, values)
+      return data?.data ?? []
+    }
+
     const { key, programs, parent } = readParent(institutionId, programId)
     const request = createMockTraining(parent.training, config)
     parent.training.unshift(request)
@@ -215,7 +339,6 @@ export const trainingService = {
     return listMockTraining(parent.training)
   },
 }
-
 
 function completedModels(requests: Parameters<typeof listMockTraining>[0], activeId?: string): ModelVersion[] {
   const completed = listMockTraining(requests).filter(run => run.status === 'completed')
@@ -228,10 +351,22 @@ function completedModels(requests: Parameters<typeof listMockTraining>[0], activ
 
 export const modelService = {
   async list(institutionId: string, programId: string) {
+    if (!env.useMock) {
+      const { data } = await apiClient.get(`${instPath(institutionId)}/programs/${encodeURIComponent(programId)}/models`)
+      return data?.data ?? []
+    }
     const { parent } = readParent(institutionId, programId)
     return completedModels(parent.training, parent.activeModelId)
   },
   async setActive(institutionId: string, programId: string, nextId?: string, expectedActiveId?: string) {
+    if (!env.useMock) {
+      const { data } = await apiClient.put(
+        `${instPath(institutionId)}/programs/${encodeURIComponent(programId)}/models/active`,
+        { nextId: nextId ?? null, expectedActiveId: expectedActiveId ?? null }
+      )
+      return data?.data ?? []
+    }
+
     const { key, programs, parent } = readParent(institutionId, programId)
     const versions = completedModels(parent.training, parent.activeModelId)
     const current = versions.find(model => model.active)?.id

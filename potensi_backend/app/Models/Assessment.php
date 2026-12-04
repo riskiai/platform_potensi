@@ -5,43 +5,23 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Assessment extends Model
 {
     protected $fillable = [
-        'company_id',
-        'user_id',
+        'academic_program_id',
+        'name',
+        'instructions',
         'status',
-        'started_at',
-        'completed_at',
     ];
 
-    protected function casts(): array
+    public function program(): BelongsTo
     {
-        return [
-            'started_at' => 'datetime',
-            'completed_at' => 'datetime',
-        ];
+        return $this->belongsTo(AcademicProgram::class, 'academic_program_id');
     }
 
-    public function company(): BelongsTo
+    public function questions(): HasMany
     {
-        return $this->belongsTo(Company::class);
-    }
-
-    public function user(): BelongsTo
-    {
-        return $this->belongsTo(User::class);
-    }
-
-    public function responses(): HasMany
-    {
-        return $this->hasMany(QuestionResponse::class);
-    }
-
-    public function recommendation(): HasOne
-    {
-        return $this->hasOne(Recommendation::class);
+        return $this->hasMany(AssessmentQuestion::class)->orderBy('sort_order')->orderBy('id');
     }
 }

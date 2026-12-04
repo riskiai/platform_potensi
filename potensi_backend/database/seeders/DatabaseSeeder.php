@@ -2,75 +2,56 @@
 
 namespace Database\Seeders;
 
-use App\Models\Company;
-use App\Models\Role;
+use App\Models\Institution;
 use App\Models\User;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
 {
-    use WithoutModelEvents;
-
     public function run(): void
     {
-        // Seed master data
-        $this->call([
-            CompanySeeder::class,
-            RoleSeeder::class,
-            QuestionDefaultSeeder::class,
-        ]);
-
-        // Ambil data company
-        $tenantB = Company::where('name', 'TENANT_B')->firstOrFail();
-        $internalCompany = Company::where('name', 'KELOMPOK_05')->firstOrFail();
-
-        // Ambil data role
-        $ownerRole = Role::where('slug', 'owner')->firstOrFail();
-        $adminRole = Role::where('slug', 'admin')->firstOrFail();
-        $participantRole = Role::where('slug', 'participant')->firstOrFail();
-
-        // Akun Owner
-        User::updateOrCreate(
-            ['email' => 'bravomasun@gmail.com'],
+        $demoInstitution = Institution::firstOrCreate(
+            ['name' => 'Universitas Demo'],
             [
-                'name' => 'IF701 KEL-05',
-                'password' => 'password',
-                'company_id' => null,
-                'role_id' => $ownerRole->id,
+                'type' => 'external',
+                'institution_type' => 'universitas',
+                'email' => 'info@kampus.test',
+                'phone' => '(021) 555 0101',
+                'status' => 'active',
             ]
         );
 
-        // Akun Admin Internal
         User::updateOrCreate(
-            ['email' => 'itsuntoro@gmail.com'],
+            ['email' => 'owner@potensi.test'],
             [
-                'name' => 'Kelompok_05',
+                'name' => 'Platform Owner',
                 'password' => 'password',
-                'company_id' => $internalCompany->id,
-                'role_id' => $adminRole->id,
+                'role' => 'owner',
+                'institution_id' => null,
+                'active' => true,
             ]
         );
 
-        // Akun Participant Internal
         User::updateOrCreate(
-            ['email' => 'participant.internal@if701.local'],
+            ['email' => 'admin@kampus.test'],
             [
-                'name' => 'Participant Internal',
+                'name' => 'Admin Institusi',
                 'password' => 'password',
-                'company_id' => $internalCompany->id,
-                'role_id' => $participantRole->id,
+                'role' => 'admin_external',
+                'institution_id' => $demoInstitution->id,
+                'position' => 'Koordinator Akademik',
+                'active' => true,
             ]
         );
 
-        // Akun Participant Tenant B
         User::updateOrCreate(
-            ['email' => 'test@example.com'],
+            ['email' => 'peserta@kampus.test'],
             [
-                'name' => 'Test User',
+                'name' => 'Peserta Demo',
                 'password' => 'password',
-                'company_id' => $tenantB->id,
-                'role_id' => $participantRole->id,
+                'role' => 'participant',
+                'institution_id' => $demoInstitution->id,
+                'active' => true,
             ]
         );
     }

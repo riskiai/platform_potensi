@@ -5,12 +5,19 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-class Company extends Model
+class Institution extends Model
 {
     protected $fillable = [
         'name',
-        'phone',
         'type',
+        'institution_type',
+        'code',
+        'email',
+        'phone',
+        'website',
+        'address',
+        'city',
+        'province',
         'status',
     ];
 
@@ -19,8 +26,8 @@ class Company extends Model
         return $this->hasMany(User::class);
     }
 
-    public function assessments(): HasMany
+    public function academicPrograms(): HasMany
     {
-        return $this->hasMany(Assessment::class);
+        return $this->hasMany(AcademicProgram::class);
     }
 }
