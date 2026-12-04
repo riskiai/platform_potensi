@@ -90,7 +90,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('academic_program_id')->constrained('academic_programs')->cascadeOnDelete();
             $table->string('name', 120);
-            $table->text('instructions')->default('');
+            $table->text('instructions')->nullable();
             $table->string('status', 20)->default('draft'); // draft | published
             $table->timestamps();
 
@@ -137,7 +137,7 @@ return new class extends Migration
             $table->foreignId('assessment_id')->constrained('assessments')->cascadeOnDelete();
             $table->foreignId('participant_id')->constrained('users')->cascadeOnDelete();
             $table->string('assessment_name');
-            $table->json('answers')->default('{}');
+            $table->json('answers')->nullable();
             $table->json('recommendation')->nullable();
             $table->timestamp('submitted_at')->nullable();
             $table->timestamps();
