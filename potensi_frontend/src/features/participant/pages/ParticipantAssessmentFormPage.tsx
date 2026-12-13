@@ -19,13 +19,12 @@ import { assessmentScale } from '../lib/assessment-scale'
 export function ParticipantAssessmentFormPage() {
   const { assessmentId } = useParams()
   const { user } = useAuth()
-  if (!env.useMock || !user?.institutionId || !assessmentId) {
+  if (!user?.institutionId || !assessmentId) {
     return (
       <>
         <PageHeader title="Isi Asesmen" />
-        <Card><EmptyState title="Form asesmen belum tersedia" description={env.useMock
-          ? 'Akun atau asesmen belum terhubung ke institusi.'
-          : 'Pengisian asesmen institusi menunggu integrasi API peserta.'}
+        <Card><EmptyState title="Form asesmen belum tersedia"
+          description="Akun atau asesmen belum terhubung ke institusi."
           action={<Button asChild variant="outline"><Link to={ROUTES.participant.assessments}>Kembali ke daftar</Link></Button>} /></Card>
       </>
     )
@@ -82,17 +81,17 @@ function AssessmentForm({ scope }: { scope: Parameters<typeof participantAssessm
       ) : !data ? (
         <Card><EmptyState title="Asesmen tidak tersedia" description="Buka asesmen yang sedang dipublikasikan oleh institusimu." /></Card>
       ) : data.submittedAt ? (
-        <Card><SuccessState title="Jawaban demo terkirim"
-          description={answered + ' jawaban tersimpan di browser pada ' + formatDateTime(data.submittedAt) + '.'}
+        <Card><SuccessState title="Jawaban terkirim"
+          description={answered + ' jawaban tersimpan pada ' + formatDateTime(data.submittedAt) + '.'}
           action={<div className="flex flex-wrap justify-center gap-2">
-            <Button asChild><Link to={participantAssessmentResultPath(scope.assessmentId)}>Lihat hasil</Link></Button>
+            <Button asChild><Link to={participantAssessmentResultPath(scope.assessmentId)}>Lihat hasil rekomendasi</Link></Button>
             <Button asChild variant="outline"><Link to={ROUTES.participant.history}>Lihat riwayat</Link></Button>
           </div>} /></Card>
       ) : !question ? (
         <Card><EmptyState title="Belum ada pertanyaan" description="Admin institusimu belum menambahkan soal." /></Card>
       ) : (
         <>
-          <Alert>Mode demo. Draf dan jawaban tersimpan di browser ini.</Alert>
+          {env.useMock && <Alert>Mode demo. Draf dan jawaban tersimpan di browser ini.</Alert>}
           <Card className="space-y-5 p-5 sm:p-6">
             <div className="space-y-2">
               <p className="text-sm font-medium" role="status">{answered} dari {total} pertanyaan terjawab</p>
@@ -129,7 +128,7 @@ function AssessmentForm({ scope }: { scope: Parameters<typeof participantAssessm
             {answered !== total && <p className="text-sm text-muted-foreground">Jawab semua soal untuk mengaktifkan tombol kirim.</p>}
           </Card>
           <ConfirmDialog open={confirm} onOpenChange={setConfirm} title="Kirim jawaban asesmen?" confirmLabel="Kirim jawaban"
-            description={submit.isError ? submit.error.message : 'Setelah dikirim, jawaban demo ini dikunci.'}
+            description={submit.isError ? submit.error.message : 'Setelah dikirim, jawaban akan dikunci dan sistem akan menghitung rekomendasi peminatan.'}
             loading={submit.isPending} onConfirm={() => submit.mutate()} />
         </>
       )}

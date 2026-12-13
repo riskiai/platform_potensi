@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { EmptyState, ErrorState, LoadingState } from '@/components/shared/states'
 import { StatusBadge } from '@/components/shared/StatusBadge'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { participantAssessmentResultPath, ROUTES } from '@/constants/routes'
@@ -16,7 +17,7 @@ export function ParticipantAssessmentHistoryPage() {
   const { user } = useAuth()
   const participantId = user?.id ?? ''
   const institutionId = user?.institutionId ?? ''
-  const available = env.useMock && !!participantId && !!institutionId
+  const available = !!participantId && !!institutionId
   const query = useQuery({
     queryKey: ['participant-history', institutionId, participantId],
     queryFn: () => participantAssessmentService.listHistory(institutionId, participantId),
@@ -27,11 +28,9 @@ export function ParticipantAssessmentHistoryPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Riwayat Asesmen" description={available ? 'Pengiriman demo tersimpan di browser ini.' : undefined} />
+      <PageHeader title="Riwayat Asesmen" description={env.useMock && available ? 'Pengiriman demo tersimpan di browser ini.' : undefined} />
       {!available ? (
-        <Card><EmptyState title="Riwayat belum tersedia" description={env.useMock
-          ? 'Hubungi admin untuk menghubungkan akunmu dengan institusi.'
-          : 'Riwayat pengiriman menunggu integrasi API peserta.'} /></Card>
+        <Card><EmptyState title="Riwayat belum tersedia" description="Hubungi admin untuk menghubungkan akunmu dengan institusi." /></Card>
       ) : query.isPending ? (
         <Card><LoadingState label="Memuat riwayat pengiriman…" /></Card>
       ) : query.isError ? (
@@ -42,23 +41,31 @@ export function ParticipantAssessmentHistoryPage() {
       ) : (
         <Card>
           <ol className="divide-y divide-border">
-            {query.data.map(item => (
-              <li key={item.assessmentId} className="flex flex-wrap items-start justify-between gap-3 p-5 sm:p-6">
-                <div className="min-w-0">
-                  <h2 className="wrap-anywhere font-semibold">{item.assessmentName}</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    <time dateTime={item.submittedAt}>{formatDateTime(item.submittedAt)}</time>
-                    {' · '}{item.answerCount} jawaban
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-3">
-                  <StatusBadge status="completed" label="Terkirim" />
-                  <Button asChild variant="outline" size="sm">
-                    <Link to={participantAssessmentResultPath(item.assessmentId)} aria-label={'Lihat hasil ' + item.assessmentName}>Lihat hasil</Link>
-                  </Button>
-                </div>
-              </li>
-            ))}
+            {query.data.map((item: { assessmentId: string; assessmentName: string; submittedAt: string; answerCount: number; recommendation?: { recommendedTrack?: string | null; matchPercentage?: number } | null }) => {
+              const rec = (item as { recommendation?: { recommendedTrack?: string | null; matchPercentage?: number } | null }).recommendation
+              return (
+                <li key={item.assessmentId} className="flex flex-wrap items-start justify-between gap-3 p-5 sm:p-6">
+                  <div className="min-w-0 space-y-1.5">
+                    <h2 className="wrap-anywhere font-semibold">{item.assessmentName}</h2>
+                    <p className="text-sm text-muted-foreground">
+                      <time dateTime={item.submittedAt}>{formatDateTime(item.submittedAt)}</time>
+                      {' · '}{item.answerCount} jawaban
+                    </p>
+                    {rec?.recommendedTrack && (
+                      <div className="pt-0.5">
+                        <Badge>Rekomendasi: {rec.recommendedTrack} ({rec.matchPercentage ?? 0}%)</Badge>
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <StatusBadge status="completed" label="Terkirim" />
+                    <Button asChild variant="outline" size="sm">
+                      <Link to={participantAssessmentResultPath(item.assessmentId)} aria-label={'Lihat hasil ' + item.assessmentName}>Lihat hasil</Link>
+                    </Button>
+                  </div>
+                </li>
+              )
+            })}
           </ol>
         </Card>
       )}
