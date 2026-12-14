@@ -1,53 +1,22 @@
 name: potensi-prod
 
 services:
-  db:
-    image: mysql:8.0
-    container_name: potensi_db_prod
-    restart: always
-    environment:
-      MYSQL_DATABASE: ${DB_DATABASE:-db_potensi_v2}
-      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-SecretRootPass123!}
-    volumes:
-      - potensi_mysql_data_prod:/var/lib/mysql
-    networks:
-      - potensi_network_prod
-    healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${DB_PASSWORD:-SecretRootPass123!}"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-
   backend:
     container_name: potensi_backend_prod
     build:
       context: ../potensi_backend
       dockerfile: Dockerfile
-    restart: always
+    restart: unless-stopped
     env_file:
       - ../potensi_backend/.env
     environment:
       APP_ENV: production
       APP_DEBUG: "false"
-      APP_URL: ${APP_URL:-http://localhost}
-      FRONTEND_URL: ${FRONTEND_URL:-http://localhost}
-      DB_CONNECTION: mysql
-      DB_HOST: db
-      DB_PORT: 3306
-      DB_DATABASE: ${DB_DATABASE:-db_potensi_v2}
-      DB_USERNAME: root
-      DB_PASSWORD: ${DB_PASSWORD:-SecretRootPass123!}
-      RUN_SEED: ${RUN_SEED:-false}
-    ports:
-      # Hanya bind ke loopback host agar trafik publik masuk lewat Nginx Frontend (port 80)
-      - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
     volumes:
       - potensi_backend_storage_prod:/var/www/html/storage/app
     networks:
       - potensi_network_prod
-    depends_on:
-      db:
-        condition: service_healthy
+      - mysql_shared
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8000/api/ping || exit 1"]
       interval: 10s
@@ -64,10 +33,10 @@ services:
         # Di production, Nginx mem-proxy /api ke backend:8000 (relatif, cocok di domain/IP apa pun)
         VITE_API_URL: ${VITE_API_URL:-/api}
         VITE_USE_MOCK: "false"
-    restart: always
+    restart: unless-stopped
     ports:
-      # Port utama aplikasi produksi (Web SPA + Reverse Proxy /api)
-      - "${FRONTEND_PORT:-80}:80"
+      # Bind ke loopback VPS agar aman di belakang Nginx host + Certbot
+      - "127.0.0.1:${FRONTEND_PORT:-18085}:80"
     networks:
       - potensi_network_prod
     depends_on:
@@ -75,9 +44,10 @@ services:
         condition: service_healthy
 
 volumes:
-  potensi_mysql_data_prod:
   potensi_backend_storage_prod:
 
 networks:
   potensi_network_prod:
     driver: bridge
+  mysql_shared:
+    external: true
