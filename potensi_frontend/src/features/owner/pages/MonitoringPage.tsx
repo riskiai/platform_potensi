@@ -40,7 +40,7 @@ export function MonitoringPage() {
         </Card>
       </section>
 
-      {env.useMock && <RegistrationActivity />}
+      <RegistrationActivity />
 
       <Card className="flex gap-4 p-5 sm:p-6">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-warning text-warning-foreground"><TriangleAlert className="size-5" aria-hidden /></span>

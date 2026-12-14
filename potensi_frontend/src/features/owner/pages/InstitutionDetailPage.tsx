@@ -13,6 +13,7 @@ import { StatusBadge } from '@/components/shared/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { useTenant } from '../hooks/useOwnerData'
+import { env } from '@/lib/env'
 import { formatDate } from '@/lib/format'
 
 export function InstitutionDetailPage() {
@@ -53,7 +54,13 @@ export function InstitutionDetailPage() {
       />
 
       <ConfirmDialog open={confirm} onOpenChange={setConfirm} title={action + ' ' + tenant.name + '?'}
-        description="Perubahan status berlaku pada data simulasi di browser ini." confirmLabel={action}
+        description={
+          env.useMock
+            ? 'Perubahan status berlaku pada data simulasi di browser ini.'
+            : active
+              ? 'Institusi yang dinonaktifkan tidak dapat diakses oleh admin dan pesertanya sampai diaktifkan kembali.'
+              : 'Institusi akan diaktifkan kembali sehingga admin dan peserta dapat login.'
+        } confirmLabel={action}
         loading={mutation.isPending} variant={active ? 'destructive' : 'default'}
         onConfirm={() => mutation.mutate(active ? 'inactive' : 'active')} />
 

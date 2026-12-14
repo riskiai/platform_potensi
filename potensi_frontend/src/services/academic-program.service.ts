@@ -1,13 +1,23 @@
 import type { ModelVersion } from '@/types/model-version'
 import { createMockTraining, listMockTraining } from '@/mocks/training.mock'
-import { trainingRequestSchema, type TrainingConfig } from '@/types/training'
+import { trainingRequestSchema, type TrainingConfig, type TrainingRun } from '@/types/training'
 import { DATASET_SIZE_LIMIT, datasetInputSchema, datasetSchema, type DatasetInput } from '@/types/dataset'
-import { assessmentDefinitionSchema, assessmentInputSchema, type AssessmentInput, questionInputSchema, type QuestionInput } from '@/types/assessment-definition'
-import { trackSchema, type TrackInput } from '@/types/academic-track'
+import { assessmentDefinitionSchema, assessmentInputSchema, type AssessmentDefinition, type AssessmentInput, questionInputSchema, type QuestionInput } from '@/types/assessment-definition'
+import { trackSchema, type AcademicTrack, type TrackInput } from '@/types/academic-track'
 import { z } from 'zod'
 import { programSchema, type AcademicProgram, type ProgramInput } from '@/types/academic-program'
 import { env } from '@/lib/env'
 import { apiClient } from '@/services/api-client'
+
+export type ProgramDataset = z.infer<typeof datasetSchema>
+
+export interface PublishedAssessmentSummary {
+  id: string
+  name: string
+  instructions: string
+  programName: string
+  questionCount: number
+}
 
 const records = z.array(programSchema.extend({
   id: z.string(),
@@ -90,10 +100,10 @@ function readParent(institutionId: string, programId: string) {
 }
 
 export const trackService = {
-  async list(institutionId: string, programId: string) {
+  async list(institutionId: string, programId: string): Promise<AcademicTrack[]> {
     if (!env.useMock) {
       const { data } = await apiClient.get(`${instPath(institutionId)}/programs/${encodeURIComponent(programId)}/tracks`)
-      return data?.data ?? []
+      return (data?.data ?? []) as AcademicTrack[]
     }
     return readParent(institutionId, programId).parent.tracks.sort((a, b) => a.name.localeCompare(b.name, 'id'))
   },
@@ -130,11 +140,11 @@ export const trackService = {
 }
 
 export const assessmentService = {
-  async findNames(institutionId: string, assessmentIds: string[]) {
+  async findNames(institutionId: string, assessmentIds: string[]): Promise<Map<string, string>> {
     if (!env.useMock) {
       const requested = new Set(assessmentIds)
       const published = await this.listPublished(institutionId)
-      return new Map(published.filter(a => requested.has(a.id)).map(a => [a.id, a.name] as const))
+      return new Map(published.filter((a) => requested.has(a.id)).map((a) => [a.id, a.name] as const))
     }
 
     const requested = new Set(assessmentIds)
@@ -142,10 +152,10 @@ export const assessmentService = {
       .filter(assessment => requested.has(assessment.id))
       .map(assessment => [assessment.id, assessment.name] as const)))
   },
-  async getPublished(institutionId: string, assessmentId: string) {
+  async getPublished(institutionId: string, assessmentId: string): Promise<AssessmentDefinition | null> {
     if (!env.useMock) {
       const { data } = await apiClient.get(`${instPath(institutionId)}/assessments/${encodeURIComponent(assessmentId)}/attempt`)
-      return data?.data?.assessment ?? null
+      return (data?.data?.assessment ?? null) as AssessmentDefinition | null
     }
 
     for (const program of read(storageKey(institutionId))) {
@@ -154,10 +164,10 @@ export const assessmentService = {
     }
     return null
   },
-  async listPublished(institutionId: string) {
+  async listPublished(institutionId: string): Promise<PublishedAssessmentSummary[]> {
     if (!env.useMock) {
       const { data } = await apiClient.get(`${instPath(institutionId)}/assessments/published`)
-      return data?.data ?? []
+      return (data?.data ?? []) as PublishedAssessmentSummary[]
     }
 
     return read(storageKey(institutionId))
@@ -172,10 +182,10 @@ export const assessmentService = {
         })))
       .sort((a, b) => a.name.localeCompare(b.name, 'id'))
   },
-  async list(institutionId: string, programId: string) {
+  async list(institutionId: string, programId: string): Promise<AssessmentDefinition[]> {
     if (!env.useMock) {
       const { data } = await apiClient.get(`${instPath(institutionId)}/programs/${encodeURIComponent(programId)}/assessments`)
-      return data?.data ?? []
+      return (data?.data ?? []) as AssessmentDefinition[]
     }
     return readParent(institutionId, programId).parent.assessments.sort((a, b) => a.name.localeCompare(b.name, 'id'))
   },
@@ -277,19 +287,19 @@ export const questionService = {
 }
 
 export const datasetService = {
-  async get(institutionId: string, programId: string) {
+  async get(institutionId: string, programId: string): Promise<ProgramDataset | null> {
     if (!env.useMock) {
       const { data } = await apiClient.get(`${instPath(institutionId)}/programs/${encodeURIComponent(programId)}/dataset`)
-      return data?.data ?? null
+      return (data?.data ?? null) as ProgramDataset | null
     }
     const { parent } = readParent(institutionId, programId)
     return parent.dataset ?? null
   },
-  async save(institutionId: string, programId: string, input: DatasetInput) {
+  async save(institutionId: string, programId: string, input: DatasetInput): Promise<ProgramDataset> {
     const values = datasetInputSchema.parse(input)
     if (!env.useMock) {
       const { data } = await apiClient.post(`${instPath(institutionId)}/programs/${encodeURIComponent(programId)}/dataset`, values)
-      return data?.data
+      return data?.data as ProgramDataset
     }
 
     const { key, programs, parent } = readParent(institutionId, programId)
@@ -317,19 +327,19 @@ export const datasetService = {
 }
 
 export const trainingService = {
-  async list(institutionId: string, programId: string) {
+  async list(institutionId: string, programId: string): Promise<TrainingRun[]> {
     if (!env.useMock) {
       const { data } = await apiClient.get(`${instPath(institutionId)}/programs/${encodeURIComponent(programId)}/training`)
-      return data?.data ?? []
+      return (data?.data ?? []) as TrainingRun[]
     }
     const { parent } = readParent(institutionId, programId)
     return listMockTraining(parent.training)
   },
-  async start(institutionId: string, programId: string, config: TrainingConfig) {
+  async start(institutionId: string, programId: string, config: TrainingConfig): Promise<TrainingRun[]> {
     const values = trainingRequestSchema.pick({ datasetReference: true, treeCount: true, evaluationPercent: true }).parse(config)
     if (!env.useMock) {
       const { data } = await apiClient.post(`${instPath(institutionId)}/programs/${encodeURIComponent(programId)}/training`, values)
-      return data?.data ?? []
+      return (data?.data ?? []) as TrainingRun[]
     }
 
     const { key, programs, parent } = readParent(institutionId, programId)
@@ -350,21 +360,21 @@ function completedModels(requests: Parameters<typeof listMockTraining>[0], activ
 }
 
 export const modelService = {
-  async list(institutionId: string, programId: string) {
+  async list(institutionId: string, programId: string): Promise<ModelVersion[]> {
     if (!env.useMock) {
       const { data } = await apiClient.get(`${instPath(institutionId)}/programs/${encodeURIComponent(programId)}/models`)
-      return data?.data ?? []
+      return (data?.data ?? []) as ModelVersion[]
     }
     const { parent } = readParent(institutionId, programId)
     return completedModels(parent.training, parent.activeModelId)
   },
-  async setActive(institutionId: string, programId: string, nextId?: string, expectedActiveId?: string) {
+  async setActive(institutionId: string, programId: string, nextId?: string, expectedActiveId?: string): Promise<ModelVersion[]> {
     if (!env.useMock) {
       const { data } = await apiClient.put(
         `${instPath(institutionId)}/programs/${encodeURIComponent(programId)}/models/active`,
         { nextId: nextId ?? null, expectedActiveId: expectedActiveId ?? null }
       )
-      return data?.data ?? []
+      return (data?.data ?? []) as ModelVersion[]
     }
 
     const { key, programs, parent } = readParent(institutionId, programId)

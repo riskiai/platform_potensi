@@ -50,8 +50,27 @@ export function InstitutionRequestsPage() {
   async function decide() {
     if (!selected || !confirmStatus) return
     try {
-      await mutation.mutateAsync({ id: selected.id, decision: { status: confirmStatus, note: confirmStatus === 'rejected' ? note.trim() : undefined } })
-      toast.success(confirmStatus === 'approved' ? 'Permintaan disetujui.' : 'Permintaan ditolak.')
+      const result = await mutation.mutateAsync({
+        id: selected.id,
+        decision: { status: confirmStatus, note: note.trim() || undefined },
+      })
+      if (confirmStatus === 'approved') {
+        if (result?.emailSent === true) {
+          toast.success('Permintaan disetujui & email kredensial login telah dikirim ke institusi.')
+        } else if (result?.emailSent === false) {
+          toast.warning('Permintaan disetujui, namun email notifikasi gagal terkirim. Periksa log server.')
+        } else {
+          toast.success('Permintaan disetujui.')
+        }
+      } else {
+        if (result?.emailSent === true) {
+          toast.success('Permintaan ditolak & email pemberitahuan telah dikirim.')
+        } else if (result?.emailSent === false) {
+          toast.warning('Permintaan ditolak, namun email notifikasi gagal terkirim. Periksa log server.')
+        } else {
+          toast.success('Permintaan ditolak.')
+        }
+      }
       setConfirmStatus(null)
       setSelected(null)
       setNote('')
@@ -128,7 +147,13 @@ export function InstitutionRequestsPage() {
         open={!!confirmStatus}
         onOpenChange={(open) => { if (!open) setConfirmStatus(null) }}
         title={confirmStatus === 'approved' ? 'Setujui institusi ini?' : 'Tolak pengajuan ini?'}
-        description={confirmStatus === 'approved' ? `Pengajuan ${selected?.institutionName ?? ''} akan ditandai disetujui.` : `Pengajuan ${selected?.institutionName ?? ''} akan ditandai ditolak dengan catatan yang kamu masukkan.`}
+        description={
+          confirmStatus === 'approved'
+            ? env.useMock
+              ? `Pengajuan ${selected?.institutionName ?? ''} akan ditandai disetujui.`
+              : `Pengajuan ${selected?.institutionName ?? ''} akan disetujui, akun Admin Institusi akan dibuat, dan email berisi kredensial login akan dikirim ke penanggung jawab.`
+            : `Pengajuan ${selected?.institutionName ?? ''} akan ditandai ditolak dengan catatan yang kamu masukkan.`
+        }
         confirmLabel={confirmStatus === 'approved' ? 'Ya, setujui' : 'Ya, tolak'}
         variant={confirmStatus === 'rejected' ? 'destructive' : 'default'}
         loading={mutation.isPending}

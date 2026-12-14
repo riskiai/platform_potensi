@@ -3,7 +3,7 @@ import { apiClient } from '@/services/api-client'
 import { participants, storeParticipants } from '@/mocks/participants.mock'
 import { registrations } from '@/mocks/registration.mock'
 import { MOCK_USERS } from '@/mocks/fixtures/users'
-import { participantInputSchema, type ParticipantInput } from '@/types/participant'
+import { participantInputSchema, type Participant, type ParticipantInput } from '@/types/participant'
 
 function scopedRows(institutionId: string) {
   if (!institutionId) throw new Error('Pengelolaan peserta belum tersedia.')
@@ -12,11 +12,11 @@ function scopedRows(institutionId: string) {
 
 export const participantService = {
   available: true,
-  async list(institutionId: string) {
+  async list(institutionId: string): Promise<Participant[]> {
     if (!env.useMock) {
       if (!institutionId) throw new Error('Pengelolaan peserta belum tersedia.')
       const { data } = await apiClient.get(`/institutions/${encodeURIComponent(institutionId)}/participants`)
-      return data?.data ?? []
+      return (data?.data ?? []) as Participant[]
     }
 
     return scopedRows(institutionId).filter(row => row.institutionId === institutionId)

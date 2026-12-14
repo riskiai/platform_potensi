@@ -6,7 +6,7 @@ services:
     container_name: potensi_db_dev
     restart: unless-stopped
     environment:
-      MYSQL_DATABASE: db_potensi
+      MYSQL_DATABASE: ${DB_DATABASE:-db_potensi_v2}
       MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
     ports:
       # Port 3307 pada host agar tidak bentrok jika port 3306 sudah dipakai MySQL lokal
@@ -33,7 +33,10 @@ services:
       - ../potensi_backend/.env
     environment:
       # Menghubungkan Laravel ke host database container Docker
+      DB_CONNECTION: mysql
       DB_HOST: db
+      DB_PORT: 3306
+      DB_DATABASE: ${DB_DATABASE:-db_potensi_v2}
     volumes:
       - ../potensi_backend:/var/www/html
     networks:
@@ -67,4 +70,3 @@ volumes:
 networks:
   potensi_network_dev:
     driver: bridge
-

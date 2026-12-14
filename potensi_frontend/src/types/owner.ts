@@ -47,6 +47,11 @@ export interface InstitutionRequestDecision {
   note?: string
 }
 
+export interface InstitutionRequestReviewResult {
+  status?: InstitutionRequestDecision['status']
+  emailSent?: boolean
+}
+
 export type TenantPage = Paginated<Tenant>
 
 export interface BackendHealth {

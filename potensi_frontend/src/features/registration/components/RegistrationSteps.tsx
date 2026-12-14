@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { Controller, useFormContext, useWatch } from 'react-hook-form'
 import { Pencil } from 'lucide-react'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -6,7 +6,9 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { FormField } from '@/components/shared/FormField'
-import { PROVINCES } from '@/constants/indonesia'
+import { SearchableSelect } from '@/components/shared/SearchableSelect'
+import { normalizeProvinceName } from '@/constants/indonesia'
+import { useProvinces, useRegencies } from '../hooks/useRegions'
 import { INSTITUTION_TYPES, type RegistrationFormValues } from '../schemas/registration.schema'
 
 /* -------------------------------------------------------------------------- */
@@ -16,9 +18,32 @@ export function InstitutionStep() {
   const {
     register,
     control,
+    setValue,
     formState: { errors },
   } = useFormContext<RegistrationFormValues>()
   const e = errors.institution
+
+  const selectedProvince = useWatch({ control, name: 'institution.province' }) ?? ''
+  const provincesQuery = useProvinces()
+  const provinces = provincesQuery.data ?? []
+
+  const selectedProvinceObj = useMemo(() => {
+    const normalized = normalizeProvinceName(selectedProvince).toLowerCase()
+    if (!normalized) return undefined
+    return provinces.find((p) => p.name.toLowerCase() === normalized)
+  }, [provinces, selectedProvince])
+
+  const regenciesQuery = useRegencies(selectedProvinceObj?.id)
+  const regencies = regenciesQuery.data ?? []
+
+  const provinceOptions = useMemo(
+    () => provinces.map((p) => ({ value: p.name, label: p.name, keywords: p.keywords })),
+    [provinces],
+  )
+  const regencyOptions = useMemo(
+    () => regencies.map((r) => ({ value: r.name, label: r.name })),
+    [regencies],
+  )
 
   return (
     <div className="grid gap-5 sm:grid-cols-2">
@@ -73,27 +98,74 @@ export function InstitutionStep() {
         />
       </FormField>
 
-      <FormField id="inst-city" label="Kota / Kabupaten" required error={e?.city?.message}>
-        <Input id="inst-city" placeholder="Mis. Kota Bandung" autoComplete="address-level2" {...register('institution.city')} />
-      </FormField>
-
       <FormField id="inst-province" label="Provinsi" required error={e?.province?.message}>
-        <Input
-          id="inst-province"
-          list="inst-province-options"
-          placeholder="Ketik atau pilih provinsi"
-          autoComplete="off"
-          aria-required="true"
-          {...register('institution.province', {
-            setValueAs: (text: string) => PROVINCES.find(
-              province => province.toLowerCase() === text.trim().toLowerCase(),
-            ) ?? text.trim(),
-          })}
+        <Controller
+          control={control}
+          name="institution.province"
+          render={({ field }) => (
+            <SearchableSelect
+              id="inst-province"
+              value={normalizeProvinceName(field.value ?? '')}
+              onChange={(nextProvince) => {
+                if (normalizeProvinceName(field.value ?? '') !== nextProvince) {
+                  setValue('institution.city', '', { shouldDirty: true })
+                }
+                field.onChange(nextProvince)
+              }}
+              onBlur={field.onBlur}
+              options={provinceOptions}
+              placeholder="Pilih provinsi"
+              searchPlaceholder="Cari provinsi (mis. Jawa Barat, DKI)…"
+              emptyMessage="Provinsi tidak ditemukan."
+              loading={provincesQuery.isLoading}
+              invalid={!!e?.province}
+            />
+          )}
         />
       </FormField>
-      <datalist id="inst-province-options">
-        {PROVINCES.map(province => <option key={province} value={province} />)}
-      </datalist>
+
+      <FormField
+        id="inst-city"
+        label="Kota / Kabupaten"
+        required
+        description={
+          regenciesQuery.isError
+            ? 'Daftar kota gagal dimuat dari API. Anda tetap dapat mengetik manual.'
+            : !selectedProvinceObj
+              ? 'Pilih provinsi terlebih dahulu.'
+              : undefined
+        }
+        error={e?.city?.message}
+      >
+        {regenciesQuery.isError ? (
+          <Input
+            id="inst-city"
+            placeholder="Mis. Kota Bandung"
+            autoComplete="address-level2"
+            {...register('institution.city')}
+          />
+        ) : (
+          <Controller
+            control={control}
+            name="institution.city"
+            render={({ field }) => (
+              <SearchableSelect
+                id="inst-city"
+                value={field.value ?? ''}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                options={regencyOptions}
+                placeholder={selectedProvinceObj ? 'Pilih kota / kabupaten' : 'Pilih provinsi dulu'}
+                searchPlaceholder="Cari kota atau kabupaten…"
+                emptyMessage="Kota / kabupaten tidak ditemukan."
+                loading={regenciesQuery.isFetching}
+                disabled={!selectedProvinceObj}
+                invalid={!!e?.city}
+              />
+            )}
+          />
+        )}
+      </FormField>
     </div>
   )
 }
