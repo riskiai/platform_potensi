@@ -112,7 +112,7 @@ return new class extends Migration
             $table->foreignId('academic_program_id')->unique()->constrained('academic_programs')->cascadeOnDelete();
             $table->string('file_name');
             $table->json('rows'); // [{ scores: [1..5 x 5], label: "..." }]
-            $table->timestamp('saved_at');
+            $table->timestamp('saved_at')->useCurrent();
             $table->timestamps();
         });
 
@@ -126,7 +126,7 @@ return new class extends Migration
             $table->string('status', 20)->default('completed'); // pending | in_progress | completed
             $table->unsignedTinyInteger('progress')->default(100);
             $table->json('metrics')->nullable();
-            $table->timestamp('submitted_at');
+            $table->timestamp('submitted_at')->useCurrent();
             $table->timestamps();
         });
 

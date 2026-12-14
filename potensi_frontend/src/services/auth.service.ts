@@ -44,7 +44,14 @@ function adaptSession(raw: unknown): AuthSession {
 function adaptUser(raw: unknown): AuthUser {
   const body = unwrap(raw)
   if (!body || typeof body !== 'object') throw new Error('Respons profil backend tidak valid.')
-  const user = body as { id?: string | number; name?: string; email?: string; role?: string; company?: string | null }
+  const user = body as {
+    id?: string | number
+    name?: string
+    email?: string
+    role?: string
+    institutionId?: string | number | null
+    company?: string | null
+  }
   const roles: Record<string, AuthUser['role']> = {
     owner: 'platform_owner',
     admin: 'institution_admin',
@@ -60,6 +67,9 @@ function adaptUser(raw: unknown): AuthUser {
     name: user.name,
     email: user.email,
     role,
+    ...(user.institutionId !== undefined && user.institutionId !== null && String(user.institutionId) !== ''
+      ? { institutionId: String(user.institutionId) }
+      : {}),
     ...(user.company ? { institutionName: user.company } : {}),
   }
 }

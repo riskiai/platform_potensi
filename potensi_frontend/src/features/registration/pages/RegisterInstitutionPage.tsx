@@ -211,10 +211,22 @@ function RegistrationSuccess({ receipt }: { receipt: RegistrationReceipt & { ema
         <SuccessState
           title="Pengajuan berhasil dikirim"
           description={
-            <>
-              Simpan nomor pengajuan di bawah. Hasil peninjauan akan dikirim ke{' '}
-              <strong className="text-foreground">{receipt.email}</strong>.
-            </>
+            receipt.emailSent === true ? (
+              <>
+                Konfirmasi pendaftaran dan nomor pengajuan telah dikirim ke{' '}
+                <strong className="text-foreground">{receipt.email}</strong> (serta salinan ke email institusi). Setelah disetujui Platform Owner, akun login dan kata sandi sementara akan dikirim ke email Anda.
+              </>
+            ) : receipt.emailSent === false ? (
+              <>
+                Data pendaftaran Anda sudah tersimpan, namun email konfirmasi belum berhasil terkirim ke{' '}
+                <strong className="text-foreground">{receipt.email}</strong>. Pastikan Anda menyalin dan menyimpan nomor pengajuan di bawah ini.
+              </>
+            ) : (
+              <>
+                Simpan nomor pengajuan di bawah. Hasil peninjauan akan dikirim ke{' '}
+                <strong className="text-foreground">{receipt.email}</strong>.
+              </>
+            )
           }
         />
         <div className="mx-auto -mt-4 mb-6 flex max-w-sm items-center justify-between gap-3 rounded-xl border border-dashed border-primary/40 bg-primary-soft px-4 py-3">

@@ -28,6 +28,7 @@ export interface InstitutionRegistrationPayload {
 export interface RegistrationReceipt {
   registrationNumber: string
   submittedAt: string
+  emailSent?: boolean
 }
 
 export type RegistrationStatus = 'pending' | 'in_review' | 'approved' | 'rejected'

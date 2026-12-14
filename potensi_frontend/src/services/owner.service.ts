@@ -1,7 +1,16 @@
 import { env } from '@/lib/env'
 import { apiClient } from '@/services/api-client'
 import { ownerMockService } from '@/mocks/owner.mock'
-import type { BackendHealth, InstitutionRequest, InstitutionRequestDecision, Tenant, TenantAdminInput, TenantInput } from '@/types/owner'
+import type {
+  BackendHealth,
+  InstitutionRequest,
+  InstitutionRequestDecision,
+  InstitutionRequestReviewResult,
+  Tenant,
+  TenantAdminInput,
+  TenantInput,
+} from '@/types/owner'
+import type { RegistrationTimelineItem } from '@/types/registration'
 
 export interface OwnerService {
   listTenants(): Promise<Tenant[]>
@@ -9,9 +18,9 @@ export interface OwnerService {
   createTenant(payload: TenantInput): Promise<Tenant>
   updateTenant(id: string, payload: TenantInput): Promise<Tenant>
   createTenantAdmin(id: string, payload: TenantAdminInput): Promise<void>
-  setTenantStatus?(id: string, status: Tenant["status"]): Promise<Tenant>
+  setTenantStatus?(id: string, status: Tenant['status']): Promise<Tenant>
   listRequests(): Promise<InstitutionRequest[]>
-  reviewRequest(id: string, decision: InstitutionRequestDecision): Promise<void>
+  reviewRequest(id: string, decision: InstitutionRequestDecision): Promise<InstitutionRequestReviewResult | void>
   getHealth(): Promise<BackendHealth>
 }
 
@@ -36,14 +45,25 @@ const ownerHttpService: OwnerService = {
     const { data } = await apiClient.put(`/tenants/${encodeURIComponent(id)}`, payload)
     return adaptTenant(data?.data)
   },
+  async setTenantStatus(id, status) {
+    const { data } = await apiClient.patch(`/tenants/${encodeURIComponent(id)}/status`, { status })
+    return adaptTenant(data?.data)
+  },
   async createTenantAdmin(id, payload) {
     await apiClient.post(`/tenants/${encodeURIComponent(id)}/admins`, payload)
   },
   async listRequests() {
-    throw new Error('Backend belum menyediakan endpoint daftar permintaan institusi. Aktifkan mode mock untuk demo approval.')
+    const { data } = await apiClient.get('/institution-requests')
+    const body = data?.data
+    if (!Array.isArray(body)) throw new Error('Format respons /institution-requests tidak sesuai kontrak backend.')
+    return body.map(adaptRequest)
   },
-  async reviewRequest() {
-    throw new Error('Backend belum menyediakan endpoint approval permintaan institusi.')
+  async reviewRequest(id, decision) {
+    const { data } = await apiClient.post(`/institution-requests/${encodeURIComponent(id)}/review`, decision)
+    return {
+      status: data?.data?.status ?? decision.status,
+      emailSent: typeof data?.data?.emailSent === 'boolean' ? data.data.emailSent : undefined,
+    }
   },
   async getHealth() {
     const { data } = await apiClient.get('/ping')
@@ -53,6 +73,34 @@ const ownerHttpService: OwnerService = {
       ...(data?.php_version ? { phpVersion: String(data.php_version) } : {}),
     }
   },
+}
+
+function adaptRequest(raw: unknown): InstitutionRequest {
+  if (!raw || typeof raw !== 'object') throw new Error('Data permintaan institusi dari backend tidak valid.')
+  const item = raw as Record<string, unknown>
+  const registrationNumber = String(item.registrationNumber ?? item.id ?? '')
+  if (!registrationNumber || typeof item.institutionName !== 'string') {
+    throw new Error('Data permintaan institusi tidak lengkap.')
+  }
+  const rawStatus = item.status
+  const status: InstitutionRequest['status'] =
+    rawStatus === 'approved' || rawStatus === 'rejected' || rawStatus === 'in_review' ? rawStatus : 'pending'
+  return {
+    id: String(item.id ?? registrationNumber),
+    registrationNumber,
+    institutionName: item.institutionName,
+    contactName: typeof item.contactName === 'string' ? item.contactName : undefined,
+    position: typeof item.position === 'string' ? item.position : undefined,
+    institutionType: typeof item.institutionType === 'string' ? item.institutionType : '—',
+    email: typeof item.email === 'string' ? item.email : '',
+    phone: typeof item.phone === 'string' ? item.phone : '—',
+    city: typeof item.city === 'string' ? item.city : '—',
+    province: typeof item.province === 'string' ? item.province : '—',
+    submittedAt: typeof item.submittedAt === 'string' ? item.submittedAt : new Date().toISOString(),
+    status,
+    note: typeof item.note === 'string' ? item.note : undefined,
+    timeline: Array.isArray(item.timeline) ? (item.timeline as RegistrationTimelineItem[]) : [],
+  }
 }
 
 function adaptTenant(raw: unknown): Tenant {

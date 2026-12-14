@@ -3,12 +3,17 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Mail\InstitutionRegisteredMail;
+use App\Mail\InstitutionReviewedMail;
 use App\Models\Institution;
 use App\Models\InstitutionRegistration;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Mail\Mailable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 
 class InstitutionRegistrationController extends Controller
@@ -70,10 +75,13 @@ class InstitutionRegistrationController extends Controller
             ],
         ]);
 
+        $emailSent = $this->sendRegistrationNotification($record);
+
         return response()->json([
             'data' => [
                 'registrationNumber' => $record->registration_number,
                 'submittedAt' => $record->created_at->toISOString(),
+                'emailSent' => $emailSent,
             ],
         ], 201);
     }
@@ -150,7 +158,9 @@ class InstitutionRegistrationController extends Controller
             return response()->json(['message' => 'Pengajuan sudah diputuskan.'], 422);
         }
 
-        DB::transaction(function () use ($record, $validated) {
+        $temporaryPassword = null;
+
+        DB::transaction(function () use ($record, $validated, &$temporaryPassword) {
             $timeline = $record->timeline;
             $timeline[] = [
                 'status' => $validated['status'],
@@ -176,12 +186,13 @@ class InstitutionRegistrationController extends Controller
                 ]);
 
                 $institutionId = $institution->id;
+                $temporaryPassword = Str::password(10, letters: true, numbers: true, symbols: false, spaces: false);
 
                 User::create([
                     'institution_id' => $institution->id,
                     'name' => $record->admin_full_name,
                     'email' => $record->admin_email,
-                    'password' => 'password', // default awal; bisa diubah oleh admin
+                    'password' => $temporaryPassword,
                     'role' => 'admin_external',
                     'position' => $record->admin_position,
                     'phone' => $record->admin_phone,
@@ -197,6 +208,76 @@ class InstitutionRegistrationController extends Controller
             ]);
         });
 
-        return response()->json(['message' => 'Keputusan pengajuan berhasil disimpan.']);
+        $emailSent = $this->sendReviewNotification(
+            $record->fresh(),
+            $validated['status'],
+            $temporaryPassword,
+        );
+
+        return response()->json([
+            'message' => 'Keputusan pengajuan berhasil disimpan.',
+            'data' => [
+                'status' => $validated['status'],
+                'emailSent' => $emailSent,
+            ],
+        ]);
+    }
+
+    private function sendRegistrationNotification(InstitutionRegistration $record): bool
+    {
+        $frontendUrl = rtrim((string) config('app.frontend_url', 'http://localhost:5180'), '/');
+
+        return $this->sendMailSafely(
+            $record,
+            new InstitutionRegisteredMail(
+                registration: $record,
+                statusUrl: "{$frontendUrl}/status-registrasi",
+            ),
+            'institution_registered',
+        );
+    }
+
+    private function sendReviewNotification(InstitutionRegistration $record, string $decision, ?string $temporaryPassword): bool
+    {
+        $frontendUrl = rtrim((string) config('app.frontend_url', 'http://localhost:5180'), '/');
+
+        return $this->sendMailSafely(
+            $record,
+            new InstitutionReviewedMail(
+                registration: $record,
+                decision: $decision,
+                temporaryPassword: $temporaryPassword,
+                loginUrl: "{$frontendUrl}/login",
+                statusUrl: "{$frontendUrl}/status-registrasi",
+                registerUrl: "{$frontendUrl}/registrasi-institusi",
+            ),
+            "institution_{$decision}",
+        );
+    }
+
+    private function sendMailSafely(InstitutionRegistration $record, Mailable $mailable, string $context): bool
+    {
+        try {
+            $pendingMail = Mail::to($record->admin_email);
+
+            if (
+                ! empty($record->institution_email)
+                && strtolower($record->institution_email) !== strtolower($record->admin_email)
+            ) {
+                $pendingMail->cc($record->institution_email);
+            }
+
+            $pendingMail->send($mailable);
+
+            return true;
+        } catch (\Throwable $e) {
+            Log::warning("Gagal mengirim email notifikasi [{$context}] untuk {$record->registration_number}: {$e->getMessage()}", [
+                'registration_number' => $record->registration_number,
+                'admin_email' => $record->admin_email,
+                'institution_email' => $record->institution_email,
+            ]);
+
+            return false;
+        }
     }
 }

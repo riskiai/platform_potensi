@@ -11,10 +11,11 @@ if [ -n "$DB_HOST" ]; then
     echo "Database is ready!"
 fi
 
-# Ensure storage directories exist and have proper permissions
+# Ensure storage & cache directories exist
 mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache
-chown -R www-data:www-data storage bootstrap/cache
-chmod -R 775 storage bootstrap/cache
+
+# Discover packages (required for Sanctum because composer ran with --no-scripts)
+php artisan package:discover --ansi || true
 
 # Run production optimizations & migrations
 php artisan config:cache || true
@@ -22,5 +23,13 @@ php artisan route:cache || true
 php artisan view:cache || true
 php artisan migrate --force || true
 
-exec "$@"
+# Optional first-time seed when RUN_SEED=true
+if [ "$RUN_SEED" = "true" ]; then
+    php artisan db:seed --force || true
+fi
 
+# Fix permissions AFTER artisan commands so PHP-FPM (www-data) can write logs & cache
+chown -R www-data:www-data storage bootstrap/cache
+chmod -R 775 storage bootstrap/cache
+
+exec "$@"
