@@ -19,9 +19,9 @@ COPY . .
 RUN composer dump-autoload --optimize --no-dev
 
 # -------------------------------------------------------------
-# Stage 2: Production Runtime with PHP 8.3 FPM + Nginx + Supervisor
+# Stage 2: Production Runtime with PHP 8.4 FPM + Nginx + Supervisor
 # -------------------------------------------------------------
-FROM php:8.3-fpm-alpine
+FROM php:8.4-fpm-alpine
 
 # Install system runtime dependencies
 RUN apk add --no-cache \
@@ -38,7 +38,7 @@ RUN apk add --no-cache \
     netcat-openbsd
 
 # Install PHP extensions
-RUN docker-php-ext-install \
+RUN docker-php-ext-install -j$(nproc) \
     pdo_mysql \
     mbstring \
     exif \
