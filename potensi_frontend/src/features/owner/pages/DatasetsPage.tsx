@@ -11,6 +11,7 @@ import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { formatDateTime } from '@/lib/format'
+import { env } from '@/lib/env'
 import { datasetService, trackService } from '@/services/academic-program.service'
 import { DATASET_COLUMNS, DATASET_PREVIEW_ROWS, DATASET_SIZE_LIMIT, type DatasetInput, type DatasetRow } from '@/types/dataset'
 import { OwnerProgramWorkspace } from '../components/OwnerProgramWorkspace'
@@ -52,7 +53,11 @@ function DatasetWorkspace({ institutionId, programId }: { institutionId: string;
       client.setQueryData(datasetKey, result)
       if (result) setPreview(null)
       setConfirmedAction(null)
-      toast.success(result ? 'Dataset demo tersimpan.' : 'Dataset demo dihapus.')
+      toast.success(
+        result
+          ? env.useMock ? 'Dataset demo tersimpan.' : 'Dataset berhasil disimpan.'
+          : env.useMock ? 'Dataset demo dihapus.' : 'Dataset berhasil dihapus.',
+      )
     },
     onError: error => toast.error(error instanceof Error ? error.message : 'Perubahan dataset gagal disimpan.'),
   })
@@ -68,7 +73,7 @@ function DatasetWorkspace({ institutionId, programId }: { institutionId: string;
       return
     }
     if (file.size > DATASET_SIZE_LIMIT) {
-      setErrors(['Ukuran file melebihi batas demo 256 KB.'])
+      setErrors(['Ukuran file melebihi batas maksimal 256 KB.'])
       return
     }
     setChecking(true)
@@ -96,7 +101,9 @@ function DatasetWorkspace({ institutionId, programId }: { institutionId: string;
 
   return (
     <div className="space-y-5">
-      <Alert variant="info"><FileSpreadsheet aria-hidden /><span>Mode demo. CSV diperiksa dan disimpan di browser untuk program yang dipilih.</span></Alert>
+      {env.useMock ? (
+        <Alert variant="info"><FileSpreadsheet aria-hidden /><span>Mode demo. CSV diperiksa dan disimpan di browser untuk program yang dipilih.</span></Alert>
+      ) : null}
 
       <Card className="p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">

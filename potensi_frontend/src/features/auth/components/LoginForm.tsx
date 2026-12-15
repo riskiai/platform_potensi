@@ -81,7 +81,7 @@ export function LoginForm() {
             to={ROUTES.forgotPassword}
             className="text-xs font-semibold text-accent-strong hover:underline focus-visible:underline"
           >
-            Lupa kata sandi?
+            Ubah kata sandi?
           </Link>
         </div>
         <div className="relative">

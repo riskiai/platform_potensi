@@ -1,18 +1,20 @@
 import { env } from '@/lib/env'
 import { apiClient } from '@/services/api-client'
-import type { AuthSession, AuthUser, LoginPayload } from '@/types/auth'
+import type { AuthSession, AuthUser, ChangePasswordPayload, LoginPayload } from '@/types/auth'
 
 /** Kontrak yang dipakai UI. Implementasi HTTP dan mock wajib memenuhi interface ini. */
 export interface AuthService {
   login(payload: LoginPayload): Promise<AuthSession>
   me(): Promise<AuthUser>
   logout(): Promise<void>
+  changePassword(payload: ChangePasswordPayload): Promise<{ message: string }>
 }
 
 const ENDPOINTS = {
   login: '/login',
   me: '/me',
   logout: '/logout',
+  changePassword: '/change-password',
 } as const
 
 const authHttpService: AuthService = {
@@ -29,6 +31,16 @@ const authHttpService: AuthService = {
   },
   async logout() {
     await apiClient.post(ENDPOINTS.logout)
+  },
+  async changePassword(payload) {
+    const { data } = await apiClient.post(ENDPOINTS.changePassword, {
+      email: payload.email.trim(),
+      current_password: payload.currentPassword,
+      new_password: payload.newPassword,
+      new_password_confirmation: payload.newPasswordConfirmation,
+    })
+    const body = data as { message?: string }
+    return { message: body?.message ?? 'Kata sandi berhasil diperbarui.' }
   },
 }
 
@@ -51,6 +63,8 @@ function adaptUser(raw: unknown): AuthUser {
     role?: string
     institutionId?: string | number | null
     company?: string | null
+    academicProgramId?: string | number | null
+    academicProgramName?: string | null
   }
   const roles: Record<string, AuthUser['role']> = {
     owner: 'platform_owner',
@@ -71,6 +85,10 @@ function adaptUser(raw: unknown): AuthUser {
       ? { institutionId: String(user.institutionId) }
       : {}),
     ...(user.company ? { institutionName: user.company } : {}),
+    ...(user.academicProgramId !== undefined && user.academicProgramId !== null && String(user.academicProgramId) !== ''
+      ? { academicProgramId: String(user.academicProgramId) }
+      : {}),
+    ...(user.academicProgramName ? { academicProgramName: user.academicProgramName } : {}),
   }
 }
 
@@ -92,6 +110,10 @@ const lazyMockAuthService: AuthService = {
   async logout() {
     const { authMockService } = await import('@/mocks/auth.mock')
     return authMockService.logout()
+  },
+  async changePassword(payload) {
+    const { authMockService } = await import('@/mocks/auth.mock')
+    return authMockService.changePassword(payload)
   },
 }
 

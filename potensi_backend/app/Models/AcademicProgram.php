@@ -26,6 +26,19 @@ class AcademicProgram extends Model
         return $this->hasMany(AcademicTrack::class);
     }
 
+    public function questionBank(): HasMany
+    {
+        return $this->hasMany(InstitutionQuestion::class, 'academic_program_id')
+            ->orderBy('sort_order')
+            ->orderBy('id');
+    }
+
+    public function participants(): HasMany
+    {
+        return $this->hasMany(User::class, 'academic_program_id')
+            ->where('role', 'participant');
+    }
+
     public function assessments(): HasMany
     {
         return $this->hasMany(Assessment::class);

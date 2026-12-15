@@ -5,6 +5,7 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/shared/states
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { ROUTES } from '@/constants/routes'
+import { env } from '@/lib/env'
 import { modelService } from '@/services/academic-program.service'
 import type { ModelVersion } from '@/types/model-version'
 
@@ -31,8 +32,11 @@ export function ModelVersions({ institutionId, programId, children }: Props) {
   if (!query.data.length) {
     return (
       <Card>
-        <EmptyState title="Belum ada versi model demo" description="Selesaikan satu simulasi Training Model untuk program ini."
-          action={<Button asChild variant="outline"><Link to={ROUTES.owner.training}>Buka Training Model</Link></Button>} />
+        <EmptyState
+          title={env.useMock ? 'Belum ada versi model demo' : 'Belum ada versi model'}
+          description={env.useMock ? 'Selesaikan satu simulasi Training Model untuk program ini.' : 'Jalankan satu sesi Training Model untuk membuat versi model pada program ini.'}
+          action={<Button asChild variant="outline"><Link to={ROUTES.owner.training}>Buka Training Model</Link></Button>}
+        />
       </Card>
     )
   }

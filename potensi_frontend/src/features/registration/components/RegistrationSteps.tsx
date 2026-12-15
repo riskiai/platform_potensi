@@ -7,9 +7,11 @@ import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { FormField } from '@/components/shared/FormField'
 import { SearchableSelect } from '@/components/shared/SearchableSelect'
-import { normalizeProvinceName } from '@/constants/indonesia'
+import { normalizeProvinceName, type RegionOption } from '@/constants/indonesia'
 import { useProvinces, useRegencies } from '../hooks/useRegions'
 import { INSTITUTION_TYPES, type RegistrationFormValues } from '../schemas/registration.schema'
+
+const EMPTY_REGIONS: readonly RegionOption[] = []
 
 /* -------------------------------------------------------------------------- */
 /* Langkah 1 — Data institusi                                                 */
@@ -25,7 +27,7 @@ export function InstitutionStep() {
 
   const selectedProvince = useWatch({ control, name: 'institution.province' }) ?? ''
   const provincesQuery = useProvinces()
-  const provinces = provincesQuery.data ?? []
+  const provinces = provincesQuery.data ?? EMPTY_REGIONS
 
   const selectedProvinceObj = useMemo(() => {
     const normalized = normalizeProvinceName(selectedProvince).toLowerCase()
@@ -34,7 +36,7 @@ export function InstitutionStep() {
   }, [provinces, selectedProvince])
 
   const regenciesQuery = useRegencies(selectedProvinceObj?.id)
-  const regencies = regenciesQuery.data ?? []
+  const regencies = regenciesQuery.data ?? EMPTY_REGIONS
 
   const provinceOptions = useMemo(
     () => provinces.map((p) => ({ value: p.name, label: p.name, keywords: p.keywords })),

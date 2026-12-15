@@ -25,9 +25,9 @@ export const ROUTES = {
     institutionProfile: '/admin/profil-institusi',
     programs: '/admin/program-akademik',
     tracks: '/admin/track-akademik',
-    assessments: '/admin/assessment',
+    questions: '/admin/bank-soal',
     participants: '/admin/peserta',
-    results: '/admin/hasil-rekomendasi',
+    assessments: '/admin/assessment',
     settings: '/admin/pengaturan',
   },
 

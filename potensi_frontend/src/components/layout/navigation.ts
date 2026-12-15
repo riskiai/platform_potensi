@@ -15,7 +15,6 @@ import {
   Inbox,
   LayoutDashboard,
   Settings,
-  Sparkles,
   UserRound,
   Users,
 } from 'lucide-react'
@@ -26,6 +25,8 @@ export interface NavItem {
   label: string
   path: string
   icon: LucideIcon
+  /** Jika true, item disembunyikan dari sidebar tetapi route-nya tetap aktif. */
+  hidden?: boolean
 }
 
 export interface NavGroup {
@@ -51,12 +52,12 @@ export const NAVIGATION: Record<UserRole, NavGroup[]> = {
       ],
     },
     {
-      label: 'Machine Learning',
+      label: 'Data Machine Learning',
       items: [
         { label: 'Bank Soal', path: ROUTES.owner.questions, icon: FileQuestion },
-        { label: 'Dataset', path: ROUTES.owner.datasets, icon: Database },
-        { label: 'Training Model', path: ROUTES.owner.training, icon: Cpu },
-        { label: 'Evaluasi Model', path: ROUTES.owner.evaluation, icon: BarChart3 },
+        { label: 'Dataset', path: ROUTES.owner.datasets, icon: Database, hidden: true },
+        { label: 'Training Model', path: ROUTES.owner.training, icon: Cpu, hidden: true },
+        { label: 'Evaluasi Model', path: ROUTES.owner.evaluation, icon: BarChart3, hidden: true },
         { label: 'Manajemen Model', path: ROUTES.owner.models, icon: Boxes },
       ],
     },
@@ -84,14 +85,14 @@ export const NAVIGATION: Record<UserRole, NavGroup[]> = {
     {
       label: 'Assessment',
       items: [
-        { label: 'Manajemen Assessment', path: ROUTES.admin.assessments, icon: ClipboardList },
+        { label: 'Bank Soal', path: ROUTES.admin.questions, icon: FileQuestion },
         { label: 'Peserta', path: ROUTES.admin.participants, icon: Users },
+        { label: 'Manajemen Assessment', path: ROUTES.admin.assessments, icon: ClipboardList },
       ],
     },
     {
-      label: 'Hasil',
+      label: 'Sistem',
       items: [
-        { label: 'Hasil Rekomendasi', path: ROUTES.admin.results, icon: Sparkles },
         { label: 'Pengaturan', path: ROUTES.admin.settings, icon: Settings },
       ],
     },

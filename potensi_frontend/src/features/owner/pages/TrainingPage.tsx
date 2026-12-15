@@ -6,6 +6,7 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/shared/states
 import { Alert } from '@/components/ui/alert'
 import { Card } from '@/components/ui/card'
 import { formatDateTime } from '@/lib/format'
+import { env } from '@/lib/env'
 import { trainingService } from '@/services/academic-program.service'
 import type { TrainingConfig, TrainingRun } from '@/types/training'
 import { OwnerProgramWorkspace } from '../components/OwnerProgramWorkspace'
@@ -34,38 +35,44 @@ function TrainingWorkspace({ institutionId, programId }: { institutionId: string
     mutationFn: (config: TrainingConfig) => trainingService.start(institutionId, programId, config),
     onSuccess: data => {
       client.setQueryData(queryKey, data)
-      toast.success('Simulasi training masuk antrean.')
+      toast.success(env.useMock ? 'Simulasi training masuk antrean.' : 'Training model berhasil dijalankan.')
     },
   })
 
-  if (runs.isPending) return <Card><LoadingState label="Memuat riwayat simulasi…" /></Card>
+  if (runs.isPending) return <Card><LoadingState label={env.useMock ? 'Memuat riwayat simulasi…' : 'Memuat riwayat training…'} /></Card>
   if (runs.isError) {
-    return <Card><ErrorState description="Riwayat simulasi gagal dimuat." onRetry={() => void runs.refetch()} /></Card>
+    return <Card><ErrorState description={env.useMock ? 'Riwayat simulasi gagal dimuat.' : 'Riwayat training gagal dimuat.'} onRetry={() => void runs.refetch()} /></Card>
   }
 
   const active = runs.data.find(run => run.status !== 'completed')
 
   return (
     <div className="space-y-5">
-      <Alert>
-        <Cpu aria-hidden />
-        <span>Mode demo. Referensi dataset dapat diisi tanpa unggah CSV. Progres simulasi tersimpan di browser.</span>
-      </Alert>
+      {env.useMock ? (
+        <Alert>
+          <Cpu aria-hidden />
+          <span>Mode demo. Referensi dataset dapat diisi tanpa unggah CSV. Progres simulasi tersimpan di browser.</span>
+        </Alert>
+      ) : null}
       <TrainingConfigurationForm onStart={start.mutateAsync} busy={!!active || start.isPending} />
       <Card className="p-5 sm:p-6">
-        <h2 className="font-semibold">Riwayat simulasi</h2>
+        <h2 className="font-semibold">{env.useMock ? 'Riwayat simulasi' : 'Riwayat training'}</h2>
         {runs.data.length ? (
           <ul className="mt-3 divide-y divide-border">
             {runs.data.map(run => <TrainingRunItem key={run.id} run={run} />)}
           </ul>
-        ) : <EmptyState compact title="Belum ada simulasi" description="Isi konfigurasi untuk mencoba alur training." />}
+        ) : <EmptyState compact title={env.useMock ? 'Belum ada simulasi' : 'Belum ada riwayat training'} description="Isi konfigurasi di atas untuk memulai training model." />}
       </Card>
     </div>
   )
 }
 
 function TrainingRunItem({ run }: { run: TrainingRun }) {
-  const label = run.status === 'completed' ? 'Simulasi selesai' : run.status === 'pending' ? 'Dalam antrean' : 'Simulasi berjalan'
+  const label = run.status === 'completed'
+    ? (env.useMock ? 'Simulasi selesai' : 'Selesai')
+    : run.status === 'pending'
+      ? 'Dalam antrean'
+      : (env.useMock ? 'Simulasi berjalan' : 'Sedang berjalan')
 
   return (
     <li className="space-y-3 py-4">

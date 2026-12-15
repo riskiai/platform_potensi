@@ -1,16 +1,17 @@
 import { CheckCircle2, Clock, Sparkles } from 'lucide-react'
 import { Logo } from '@/components/brand/Logo'
 
+const PREVIEW_SCALE = [1, 2, 3, 4, 5] as const
+
 /**
- * Ilustrasi dekoratif alur produk (form assessment → rekomendasi siap ditinjau).
- * Sengaja TANPA angka/skor agar tidak terbaca sebagai hasil rekomendasi nyata.
+ * Ilustrasi ringkas alur produk (kuesioner skala 1–5 → rekomendasi Cosine Similarity).
  */
 export function HeroPreview() {
   return (
     <div aria-hidden className="relative mx-auto w-full max-w-md select-none lg:max-w-none">
       <div className="absolute -inset-6 -z-10 rounded-[2rem] bg-gradient-to-br from-primary/10 via-accent/10 to-transparent blur-2xl" />
 
-      {/* Kartu assessment */}
+      {/* Kartu kuesioner skala 1-5 */}
       <div className="rounded-2xl border border-border/70 bg-surface p-5 shadow-elevated">
         <div className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
@@ -21,47 +22,55 @@ export function HeroPreview() {
             <Clock className="size-3" /> Berlangsung
           </span>
         </div>
-        <div className="mb-3 h-1.5 overflow-hidden rounded-full bg-surface-muted">
+
+        <div className="mb-3.5 h-1.5 overflow-hidden rounded-full bg-surface-muted">
           <div className="h-full w-3/5 rounded-full bg-primary" />
         </div>
-        <p className="mb-3 text-sm font-medium text-foreground">Aktivitas mana yang paling Anda nikmati?</p>
-        <div className="flex flex-col gap-2">
-          {['Menganalisis pola dari kumpulan data', 'Mengonfigurasi dan mengamankan jaringan', 'Keduanya sama menariknya'].map(
-            (opt, i) => (
+
+        <p className="mb-3 text-sm leading-snug font-medium text-foreground">
+          Seberapa tertarik Anda mengolah data menjadi wawasan?
+        </p>
+
+        <div className="grid grid-cols-5 gap-2">
+          {PREVIEW_SCALE.map((value) => {
+            const active = value === 5
+            return (
               <div
-                key={opt}
+                key={value}
                 className={
-                  i === 0
-                    ? 'flex items-center gap-2.5 rounded-lg border border-primary bg-primary-soft px-3 py-2.5 text-xs font-medium text-primary'
-                    : 'flex items-center gap-2.5 rounded-lg border border-border px-3 py-2.5 text-xs text-muted-foreground'
+                  active
+                    ? 'flex h-10 items-center justify-center rounded-lg border border-primary bg-primary font-heading text-sm font-bold text-primary-foreground shadow-xs tabular-nums'
+                    : 'flex h-10 items-center justify-center rounded-lg border border-border bg-background/60 font-heading text-sm font-semibold text-muted-foreground tabular-nums'
                 }
               >
-                <span
-                  className={
-                    i === 0 ? 'size-3.5 rounded-full border-4 border-primary bg-surface' : 'size-3.5 rounded-full border border-border'
-                  }
-                />
-                {opt}
+                {value}
               </div>
-            ),
-          )}
+            )
+          })}
+        </div>
+
+        <div className="mt-2 flex items-center justify-between text-[10px] text-muted-foreground">
+          <span>Sangat Tidak Tertarik</span>
+          <span>Sangat Tertarik</span>
         </div>
       </div>
 
-      {/* Kartu rekomendasi mengambang */}
-      <div className="absolute -right-3 -bottom-10 w-60 rounded-2xl border border-border/70 bg-surface p-4 shadow-elevated sm:-right-8">
-        <div className="mb-2.5 flex items-center gap-2">
-          <div className="flex size-8 items-center justify-center rounded-lg bg-warning text-warning-foreground">
+      {/* Kartu rekomendasi tersusun rapi tanpa menutupi tombol skala */}
+      <div className="relative z-10 mt-3 ml-auto w-64 rounded-2xl border border-border/70 bg-surface p-3.5 shadow-elevated sm:mr-2">
+        <div className="flex items-center gap-2.5">
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-warning text-warning-foreground">
             <Sparkles className="size-4" />
           </div>
-          <p className="text-xs font-semibold text-foreground">Rekomendasi siap ditinjau</p>
+          <div className="min-w-0">
+            <p className="text-[11px] text-muted-foreground">Rekomendasi Utama</p>
+            <p className="truncate font-heading text-sm font-bold text-foreground">Data Science</p>
+          </div>
+          <span className="ml-auto rounded-full bg-primary-soft px-2 py-0.5 text-[10px] font-semibold text-primary">
+            Otomatis
+          </span>
         </div>
-        <div className="flex flex-wrap gap-1.5">
-          <span className="rounded-full bg-primary-soft px-2.5 py-1 text-[11px] font-semibold text-primary">Data Science</span>
-          <span className="rounded-full bg-accent-soft px-2.5 py-1 text-[11px] font-semibold text-accent-strong">Network</span>
-        </div>
-        <p className="mt-2.5 flex items-center gap-1 text-[11px] text-muted-foreground">
-          <CheckCircle2 className="size-3 text-success-foreground" /> Ditinjau oleh admin institusi
+        <p className="mt-2 flex items-center gap-1 border-t border-border/70 pt-2 text-[11px] text-muted-foreground">
+          <CheckCircle2 className="size-3 text-success-foreground" /> Dihitung dengan Cosine Similarity
         </p>
       </div>
     </div>

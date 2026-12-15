@@ -1,4 +1,4 @@
-import { Activity, CheckCircle2, Database, Server, TriangleAlert } from 'lucide-react'
+import { Activity, CheckCircle2, Database, Server } from 'lucide-react'
 import { ErrorState, LoadingState } from '@/components/shared/states'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { StatusBadge } from '@/components/shared/StatusBadge'
@@ -41,11 +41,6 @@ export function MonitoringPage() {
       </section>
 
       <RegistrationActivity />
-
-      <Card className="flex gap-4 p-5 sm:p-6">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-warning text-warning-foreground"><TriangleAlert className="size-5" aria-hidden /></span>
-        <div><h2 className="font-heading font-bold">Metrik sistem lainnya belum tersedia</h2><p className="mt-1 max-w-3xl text-sm leading-6 text-muted-foreground">Backend belum menyediakan endpoint untuk status database, antrean proses, penggunaan resource, maupun riwayat uptime. Halaman ini tidak menampilkan nilai perkiraan agar status operasional tetap akurat.</p></div>
-      </Card>
     </div>
   )
 }

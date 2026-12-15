@@ -8,15 +8,21 @@ import { z } from 'zod'
 import { programSchema, type AcademicProgram, type ProgramInput } from '@/types/academic-program'
 import { env } from '@/lib/env'
 import { apiClient } from '@/services/api-client'
+import type { RecommendationPayload } from '@/services/master-ml.service'
 
 export type ProgramDataset = z.infer<typeof datasetSchema>
 
 export interface PublishedAssessmentSummary {
   id: string
+  programId?: string
   name: string
   instructions: string
   programName: string
   questionCount: number
+  attemptStatus?: 'pending' | 'in_progress' | 'completed'
+  answeredCount?: number
+  submittedAt?: string | null
+  recommendation?: RecommendationPayload | null
 }
 
 const records = z.array(programSchema.extend({
@@ -189,17 +195,26 @@ export const assessmentService = {
     }
     return readParent(institutionId, programId).parent.assessments.sort((a, b) => a.name.localeCompare(b.name, 'id'))
   },
-  async save(institutionId: string, programId: string, input: AssessmentInput, id?: string) {
-    const values = assessmentInputSchema.parse(input)
+  async save(institutionId: string, programId: string, input: AssessmentInput, id?: string): Promise<string> {
+    const baseValues = assessmentInputSchema.parse(input)
     if (!env.useMock) {
       const base = `${instPath(institutionId)}/programs/${encodeURIComponent(programId)}/assessments`
-      if (id) {
-        await apiClient.put(`${base}/${encodeURIComponent(id)}`, values)
-      } else {
-        await apiClient.post(base, values)
+      const payload = {
+        ...baseValues,
+        ...(input.questionSelectionMode ? { questionSelectionMode: input.questionSelectionMode } : {}),
+        ...(input.questionIds ? { questionIds: input.questionIds.map((qId) => Number(qId)) } : {}),
+        ...(input.participantSelectionMode ? { participantSelectionMode: input.participantSelectionMode } : {}),
+        ...(input.participantIds ? { participantIds: input.participantIds.map((pId) => Number(pId)) } : {}),
       }
-      return
+      if (id) {
+        const { data } = await apiClient.put(`${base}/${encodeURIComponent(id)}`, payload)
+        return String(data?.data?.id ?? id)
+      }
+      const { data } = await apiClient.post(base, payload)
+      return String(data?.data?.id ?? '')
     }
+
+    const values = baseValues
 
     const { key, programs, parent } = readParent(institutionId, programId)
     const existing = parent.assessments.find(row => row.id === id)
@@ -208,8 +223,10 @@ export const assessmentService = {
     if (parent.assessments.some(row => row.id !== id && row.name.toLowerCase() === values.name.toLowerCase())) {
       throw new Error('Nama asesmen sudah digunakan pada program ini.')
     }
-    parent.assessments = [...parent.assessments.filter(row => row.id !== id), { ...values, id: id ?? crypto.randomUUID(), questions: existing?.questions ?? [], status: 'draft' }]
+    const savedId = id ?? crypto.randomUUID()
+    parent.assessments = [...parent.assessments.filter(row => row.id !== id), { ...values, id: savedId, questions: existing?.questions ?? [], status: 'draft' }]
     localStorage.setItem(key, JSON.stringify(programs))
+    return savedId
   },
   async setStatus(institutionId: string, programId: string, id: string, status: 'draft' | 'published') {
     if (!env.useMock) {
