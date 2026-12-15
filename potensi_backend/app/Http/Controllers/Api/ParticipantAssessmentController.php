@@ -6,14 +6,19 @@ use App\Http\Controllers\Controller;
 use App\Models\Assessment;
 use App\Models\AssessmentAttempt;
 use App\Models\Institution;
+use App\Models\User;
+use App\Services\CosineSimilarityService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class ParticipantAssessmentController extends Controller
 {
+    public function __construct(private readonly CosineSimilarityService $cosine) {}
+
     public function show(Request $request, Institution $institution, Assessment $assessment): JsonResponse
     {
         $user = $this->authorizeParticipantScope($request, $institution, $assessment);
+        $questions = $this->resolveQuestions($assessment);
 
         $attempt = AssessmentAttempt::where('assessment_id', $assessment->id)
             ->where('participant_id', $user->id)
@@ -21,24 +26,25 @@ class ParticipantAssessmentController extends Controller
 
         $rawAnswers = $attempt?->answers ?? [];
         if ($attempt && ! $attempt->submitted_at) {
-            $validQuestions = $assessment->questions->keyBy(fn ($q) => (string) $q->id);
+            $validById = collect($questions)->keyBy('id');
             $rawAnswers = collect($rawAnswers)
-                ->filter(fn ($ans, $qId) => isset($validQuestions[$qId]) && ($ans['text'] ?? '') === $validQuestions[$qId]->text)
+                ->filter(fn ($ans, $qId) => isset($validById[(string) $qId]))
                 ->all();
         }
 
         return response()->json([
-            'data' => $this->formatAttemptPayload($assessment, $rawAnswers, $attempt),
+            'data' => $this->formatAttemptPayload($assessment, $questions, $rawAnswers, $attempt),
         ]);
     }
 
     public function saveAnswer(Request $request, Institution $institution, Assessment $assessment): JsonResponse
     {
         $user = $this->authorizeParticipantScope($request, $institution, $assessment);
+        $questions = $this->resolveQuestions($assessment);
 
         $validated = $request->validate([
             'questionId' => ['required', 'string'],
-            'text' => ['required', 'string'],
+            'text' => ['nullable', 'string'],
             'score' => ['required', 'integer', 'min:1', 'max:5'],
         ]);
 
@@ -51,14 +57,17 @@ class ParticipantAssessmentController extends Controller
             return response()->json(['message' => 'Jawaban sudah dikirim dan tidak dapat diubah.'], 422);
         }
 
-        $question = $assessment->questions->firstWhere('id', (int) $validated['questionId']);
-        if (! $question || $question->text !== $validated['text']) {
-            return response()->json(['message' => 'Pertanyaan berubah. Muat ulang asesmen.'], 422);
+        $question = collect($questions)->firstWhere('id', (string) $validated['questionId']);
+        if (! $question) {
+            return response()->json(['message' => 'Pertanyaan tidak ditemukan atau sudah berubah. Muat ulang asesmen.'], 422);
         }
 
         $answers = $attempt->answers ?? [];
-        $answers[(string) $question->id] = [
-            'text' => $question->text,
+        $answers[$question['id']] = [
+            'code' => $question['code'],
+            'trackName' => $question['category'],
+            'text' => $question['text'],
+            'weight' => $question['weight'],
             'score' => (int) $validated['score'],
         ];
 
@@ -68,13 +77,14 @@ class ParticipantAssessmentController extends Controller
         $attempt->save();
 
         return response()->json([
-            'data' => $this->formatAttemptPayload($assessment, $answers, $attempt),
+            'data' => $this->formatAttemptPayload($assessment, $questions, $answers, $attempt),
         ]);
     }
 
     public function submit(Request $request, Institution $institution, Assessment $assessment): JsonResponse
     {
         $user = $this->authorizeParticipantScope($request, $institution, $assessment);
+        $questions = $this->resolveQuestions($assessment);
 
         $attempt = AssessmentAttempt::where('assessment_id', $assessment->id)
             ->where('participant_id', $user->id)
@@ -82,43 +92,69 @@ class ParticipantAssessmentController extends Controller
 
         if ($attempt && $attempt->submitted_at) {
             return response()->json([
-                'data' => $this->formatAttemptPayload($assessment, $attempt->answers ?? [], $attempt),
+                'data' => $this->formatAttemptPayload($assessment, $questions, $attempt->answers ?? [], $attempt),
             ]);
         }
 
-        $questions = $assessment->questions;
+        if (count($questions) === 0) {
+            return response()->json(['message' => 'Asesmen belum memiliki pertanyaan.'], 422);
+        }
+
+        // Dukung pengiriman batch answers langsung saat submit maupun dari draf tersimpan
+        $validated = $request->validate([
+            'answers' => ['nullable', 'array'],
+            'answers.*' => ['integer', 'min:1', 'max:5'],
+        ]);
+
         $savedAnswers = $attempt?->answers ?? [];
+        $incomingMap = $validated['answers'] ?? [];
 
-        if ($questions->isEmpty() || $questions->contains(fn ($q) => (($savedAnswers[(string) $q->id]['text'] ?? null) !== $q->text))) {
-            return response()->json(['message' => 'Jawab semua pertanyaan yang tersedia sebelum mengirim.'], 422);
-        }
+        $mergedAnswers = [];
+        $scoreMap = [];
 
-        $orderedAnswers = [];
-        $userVector = [];
         foreach ($questions as $q) {
-            $entry = $savedAnswers[(string) $q->id];
-            $orderedAnswers[(string) $q->id] = $entry;
-            $userVector[] = (float) $entry['score'];
+            $qId = $q['id'];
+            $score = null;
+
+            if (isset($incomingMap[$qId])) {
+                $score = (int) $incomingMap[$qId];
+            } elseif (isset($savedAnswers[$qId]['score'])) {
+                $score = (int) $savedAnswers[$qId]['score'];
+            }
+
+            if ($score === null || $score < 1 || $score > 5) {
+                return response()->json(['message' => 'Lengkapi semua pertanyaan sebelum mengirim jawaban.'], 422);
+            }
+
+            $scoreMap[$qId] = $score;
+            $mergedAnswers[$qId] = [
+                'code' => $q['code'],
+                'trackName' => $q['category'],
+                'text' => $q['text'],
+                'weight' => $q['weight'],
+                'score' => $score,
+            ];
         }
 
-        $recommendation = $this->computeRecommendation($assessment, $userVector);
+        // Hitung rekomendasi menggunakan Weighted / Standard Cosine Similarity dari model aktif Owner
+        $recommendation = $this->cosine->evaluate($questions, $scoreMap);
 
-        if (! $attempt) {
-            $attempt = new AssessmentAttempt([
+        $attempt = AssessmentAttempt::updateOrCreate(
+            [
                 'assessment_id' => $assessment->id,
                 'participant_id' => $user->id,
-            ]);
-        }
-
-        $attempt->institution_id = $institution->id;
-        $attempt->assessment_name = $assessment->name;
-        $attempt->answers = $orderedAnswers;
-        $attempt->recommendation = $recommendation;
-        $attempt->submitted_at = now();
-        $attempt->save();
+            ],
+            [
+                'institution_id' => $institution->id,
+                'assessment_name' => $assessment->name,
+                'answers' => $mergedAnswers,
+                'recommendation' => $recommendation,
+                'submitted_at' => now(),
+            ]
+        );
 
         return response()->json([
-            'data' => $this->formatAttemptPayload($assessment, $orderedAnswers, $attempt),
+            'data' => $this->formatAttemptPayload($assessment, $questions, $mergedAnswers, $attempt),
         ]);
     }
 
@@ -139,12 +175,16 @@ class ParticipantAssessmentController extends Controller
 
         $answersList = collect($attempt->answers ?? [])->map(fn ($ans, $id) => [
             'id' => (string) $id,
+            'code' => $ans['code'] ?? '',
+            'trackName' => $ans['trackName'] ?? '',
             'text' => $ans['text'] ?? '',
+            'weight' => isset($ans['weight']) ? (float) $ans['weight'] : 1.0,
             'score' => (int) ($ans['score'] ?? 0),
         ])->values();
 
         return response()->json([
             'data' => [
+                'assessmentId' => (string) $attempt->assessment_id,
                 'assessmentName' => $attempt->assessment_name,
                 'submittedAt' => $attempt->submitted_at->toISOString(),
                 'answers' => $answersList,
@@ -174,127 +214,94 @@ class ParticipantAssessmentController extends Controller
         return response()->json(['data' => $items]);
     }
 
-    private function authorizeParticipantScope(Request $request, Institution $institution, Assessment $assessment)
+    private function authorizeParticipantScope(Request $request, Institution $institution, Assessment $assessment): User
     {
         $user = $request->user();
         abort_unless((int) $user->institution_id === (int) $institution->id || $user->isOwner(), 403, 'Akses ditolak.');
 
-        $assessment->load(['program.tracks', 'program.dataset', 'questions']);
+        $assessment->load(['program.tracks', 'questions']);
         abort_unless(
             $assessment->program && (int) $assessment->program->institution_id === (int) $institution->id && $assessment->status === 'published',
             404,
             'Asesmen tidak tersedia.'
         );
 
+        if (! $user->isOwner() && ! $user->isInstitutionAdmin()) {
+            abort_unless(
+                $assessment->isAssignedToParticipant($user),
+                403,
+                'Anda tidak terdaftar pada asesmen ini.'
+            );
+        }
+
         return $user;
     }
 
-    private function formatAttemptPayload(Assessment $assessment, array $answers, ?AssessmentAttempt $attempt): array
+    /**
+     * Ambil daftar pertanyaan efektif dari Bank Soal Institusi (sesuai mode default/custom),
+     * dengan fallback ke tabel legacy `assessment_questions` bila Bank Soal belum diisi.
+     *
+     * @return array<int, array{id:string, code:string, category:string, text:string, weight:float}>
+     */
+    private function resolveQuestions(Assessment $assessment): array
     {
+        $bankQuestions = $assessment->resolveEffectiveBankQuestions();
+
+        if ($bankQuestions->isNotEmpty()) {
+            return $bankQuestions->map(fn ($q) => [
+                'id' => (string) $q->id,
+                'code' => $q->code,
+                'category' => $q->track?->name ?? 'Umum',
+                'text' => $q->text,
+                'weight' => (float) $q->weight,
+            ])->values()->all();
+        }
+
+        // Fallback untuk asesmen legacy
+        $tracks = $assessment->program?->tracks ?? collect();
+        $legacy = $assessment->questions;
+        $trackCount = max(1, $tracks->count());
+        $total = max(1, $legacy->count());
+
+        return $legacy->values()->map(function ($q, int $idx) use ($tracks, $trackCount, $total) {
+            $trackIdx = (int) floor(($idx * $trackCount) / $total);
+            $trackName = $tracks->values()->get($trackIdx)?->name ?? 'Umum';
+
+            return [
+                'id' => (string) $q->id,
+                'code' => 'q'.($idx + 1),
+                'category' => $trackName,
+                'text' => $q->text,
+                'weight' => 1.0,
+            ];
+        })->all();
+    }
+
+    private function formatAttemptPayload(
+        Assessment $assessment,
+        array $questions,
+        array $answers,
+        ?AssessmentAttempt $attempt
+    ): array {
         return [
             'assessment' => [
                 'id' => (string) $assessment->id,
+                'programId' => (string) $assessment->academic_program_id,
+                'programName' => $assessment->program?->name ?? '',
                 'name' => $assessment->name,
                 'instructions' => $assessment->instructions ?? '',
                 'status' => $assessment->status,
-                'questions' => $assessment->questions->map(fn ($q) => [
-                    'id' => (string) $q->id,
-                    'text' => $q->text,
-                ])->values(),
+                'questions' => array_map(fn (array $q) => [
+                    'id' => $q['id'],
+                    'code' => $q['code'],
+                    'trackName' => $q['category'],
+                    'text' => $q['text'],
+                    'weight' => $q['weight'],
+                ], $questions),
             ],
             'answers' => empty($answers) ? (object) [] : $answers,
             'submittedAt' => $attempt?->submitted_at?->toISOString(),
             'recommendation' => $attempt?->recommendation,
         ];
-    }
-
-    private function computeRecommendation(Assessment $assessment, array $userVector): array
-    {
-        $program = $assessment->program;
-        $dim = count($userVector);
-        $profiles = [];
-
-        // 1. Hitung centroid profil referensi dari dataset program jika tersedia
-        $datasetRows = $program?->dataset?->rows ?? [];
-        if (is_array($datasetRows) && count($datasetRows) > 0) {
-            $grouped = [];
-            foreach ($datasetRows as $row) {
-                $label = trim((string) ($row['label'] ?? ''));
-                $scores = $row['scores'] ?? [];
-                if ($label !== '' && is_array($scores) && count($scores) > 0) {
-                    $grouped[$label][] = array_map('floatval', $scores);
-                }
-            }
-            foreach ($grouped as $label => $vectors) {
-                $centroid = array_fill(0, $dim, 0.0);
-                foreach ($vectors as $vec) {
-                    for ($i = 0; $i < $dim; $i++) {
-                        $centroid[$i] += $vec[$i] ?? 3.0;
-                    }
-                }
-                $count = count($vectors);
-                $profiles[$label] = array_map(fn ($v) => $v / $count, $centroid);
-            }
-        }
-
-        // 2. Fallback ke academic tracks program (baseline Cosine Similarity cold-start)
-        if (empty($profiles)) {
-            $tracks = $program?->tracks ?? collect();
-            if ($tracks->isNotEmpty()) {
-                $trackCount = $tracks->count();
-                foreach ($tracks->values() as $idx => $track) {
-                    $vec = [];
-                    for ($i = 0; $i < $dim; $i++) {
-                        $bucket = (int) floor(($i * $trackCount) / max(1, $dim));
-                        $vec[] = ($bucket === $idx) ? 5.0 : 2.0;
-                    }
-                    $profiles[$track->name] = $vec;
-                }
-            } else {
-                // Default MVP Informatika: Data Science vs Network
-                $profiles['Data Science'] = array_map(fn ($i) => $i < ceil($dim / 2) ? 5.0 : 2.0, range(0, $dim - 1));
-                $profiles['Network'] = array_map(fn ($i) => $i >= ceil($dim / 2) ? 5.0 : 2.0, range(0, $dim - 1));
-            }
-        }
-
-        $scores = [];
-        foreach ($profiles as $trackName => $refVector) {
-            $similarity = $this->cosineSimilarity($userVector, $refVector);
-            $scores[] = [
-                'track' => $trackName,
-                'similarity' => round($similarity, 4),
-                'percentage' => (int) round($similarity * 100),
-            ];
-        }
-
-        usort($scores, fn ($a, $b) => $b['similarity'] <=> $a['similarity']);
-        $top = $scores[0] ?? null;
-
-        return [
-            'algorithm' => 'cosine_similarity',
-            'recommendedTrack' => $top['track'] ?? null,
-            'matchPercentage' => $top['percentage'] ?? 0,
-            'scores' => $scores,
-        ];
-    }
-
-    private function cosineSimilarity(array $a, array $b): float
-    {
-        $dot = 0.0;
-        $normA = 0.0;
-        $normB = 0.0;
-        $len = min(count($a), count($b));
-
-        for ($i = 0; $i < $len; $i++) {
-            $dot += $a[$i] * $b[$i];
-            $normA += $a[$i] ** 2;
-            $normB += $b[$i] ** 2;
-        }
-
-        if ($normA <= 0.0 || $normB <= 0.0) {
-            return 0.0;
-        }
-
-        return max(0.0, min(1.0, $dot / (sqrt($normA) * sqrt($normB))));
     }
 }

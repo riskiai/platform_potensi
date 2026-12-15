@@ -18,6 +18,10 @@ interface SidebarNavProps {
 }
 
 export function SidebarNav({ groups, homePath, collapsed = false, onToggleCollapse, onNavigate, footer }: SidebarNavProps) {
+  const visibleGroups = groups
+    .map((group) => ({ ...group, items: group.items.filter((item) => !item.hidden) }))
+    .filter((group) => group.items.length > 0)
+
   return (
     <div className="flex h-full flex-col">
       {/* Brand */}
@@ -28,7 +32,7 @@ export function SidebarNav({ groups, homePath, collapsed = false, onToggleCollap
       {/* Menu */}
       <nav aria-label="Navigasi utama" className="scrollbar-thin flex-1 overflow-y-auto px-3 py-4">
         <ul className="flex flex-col gap-5">
-          {groups.map((group, gi) => (
+          {visibleGroups.map((group, gi) => (
             <li key={group.label ?? gi}>
               {group.label && !collapsed ? (
                 <p className="mb-1.5 px-3 text-[11px] font-bold tracking-wider text-muted-foreground/80 uppercase">

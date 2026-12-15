@@ -3,7 +3,6 @@ import { ROUTES } from '@/constants/routes'
 import type { UserRole } from '@/types/auth'
 import { NAVIGATION } from '@/components/layout/navigation'
 import { FullPageLoader } from '@/components/shared/FullPageLoader'
-import { ComingSoonPage } from '@/components/shared/ComingSoonPage'
 import { NotFoundPage } from '@/components/shared/NotFoundPage'
 import { RouteErrorPage } from '@/components/shared/RouteErrorPage'
 import { GuestRoute, ProtectedRoute } from '@/features/auth/components/RouteGuards'
@@ -31,6 +30,7 @@ const PAGE_LAZY: Partial<Record<string, NonNullable<RouteObject['lazy']>>> = {
   [ROUTES.owner.training]: async () => ({ Component: (await import('@/features/owner/pages/TrainingPage')).TrainingPage }),
   [ROUTES.owner.datasets]: async () => ({ Component: (await import('@/features/owner/pages/DatasetsPage')).DatasetsPage }),
   [ROUTES.admin.settings]: async () => ({ Component: (await import('@/features/institution/pages/InstitutionSettingsPage')).InstitutionSettingsPage }),
+  [ROUTES.admin.questions]: async () => ({ Component: (await import('@/features/institution/pages/InstitutionQuestionBankPage')).InstitutionQuestionBankPage }),
   [ROUTES.admin.participants]: async () => ({ Component: (await import('@/features/institution/pages/ParticipantsPage')).ParticipantsPage }),
   [ROUTES.owner.questions]: async () => ({ Component: (await import('@/features/owner/pages/QuestionBankPage')).QuestionBankPage }),
   [ROUTES.admin.assessments]: async () => ({ Component: (await import('@/features/institution/pages/AssessmentsPage')).AssessmentsPage }),
@@ -120,7 +120,12 @@ function appRoutes(): RouteObject[] {
     children: [{ path: ROUTES.login, lazy: async () => ({ Component: (await import('@/features/auth/pages/LoginPage')).LoginPage }) }],
   },
 
-  { path: ROUTES.forgotPassword, element: <ComingSoonPage title="Lupa Kata Sandi" /> },
+  {
+    path: ROUTES.forgotPassword,
+    lazy: async () => ({
+      Component: (await import('@/features/auth/pages/ChangePasswordPage')).ChangePasswordPage,
+    }),
+  },
 
   roleRoutes('platform_owner'),
   roleRoutes('institution_admin'),

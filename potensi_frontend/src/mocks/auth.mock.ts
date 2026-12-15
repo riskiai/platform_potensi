@@ -50,4 +50,13 @@ export const authMockService: AuthService = {
   async logout() {
     await delay(200)
   },
+
+  async changePassword({ email, currentPassword }) {
+    await delay()
+    const user = users().find((u) => u.email.toLowerCase() === email.trim().toLowerCase())
+    if (!user || currentPassword !== MOCK_PASSWORD) {
+      throw { status: 422, message: 'Email atau kata sandi lama tidak sesuai.' } satisfies ApiError
+    }
+    return { message: 'Kata sandi berhasil diperbarui. Silakan masuk menggunakan kata sandi baru.' }
+  },
 }

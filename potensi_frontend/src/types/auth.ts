@@ -1,9 +1,3 @@
-/**
- * ⚠️ SEMENTARA — tipe ini dibuat dari brief, belum dari kontrak API backend.
- * Saat kontrak final tersedia, sesuaikan di sini dan di adapter `services/auth.service.ts`.
- * Komponen UI tidak perlu ikut diubah.
- */
-
 export type UserRole = 'platform_owner' | 'institution_admin' | 'participant'
 
 export interface AuthUser {
@@ -13,6 +7,8 @@ export interface AuthUser {
   role: UserRole
   institutionId?: string
   institutionName?: string
+  academicProgramId?: string
+  academicProgramName?: string
 }
 
 export interface LoginPayload {
@@ -25,4 +21,11 @@ export interface LoginPayload {
 export interface AuthSession {
   token: string
   user: AuthUser
+}
+
+export interface ChangePasswordPayload {
+  email: string
+  currentPassword: string
+  newPassword: string
+  newPasswordConfirmation: string
 }

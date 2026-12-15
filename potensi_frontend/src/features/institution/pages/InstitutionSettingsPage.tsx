@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { useAuth } from '@/features/auth/hooks/useAuth'
+import { env } from '@/lib/env'
 import { institutionSettingsService } from '@/services/institution-settings.service'
 import { institutionSettingsSchema, type InstitutionSettings } from '@/types/institution-settings'
 import { institutionSettingsKey, useInstitutionSettings } from '../hooks/useInstitutionSettings'
@@ -62,7 +63,9 @@ function InstitutionContactForm({ institutionId, initialValues }: { institutionI
     <form noValidate onSubmit={save} className="max-w-2xl space-y-5 p-5 sm:p-6">
       <div>
         <h2 className="font-semibold">Kontak resmi</h2>
-        <p className="mt-1 text-sm text-muted-foreground">Kontak ini tampil di Profil Institusi. Di mode demo, perubahan tersimpan di browser ini.</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Kontak ini tampil di Profil Institusi.{env.useMock ? ' Di mode demo, perubahan tersimpan di browser ini.' : ''}
+        </p>
       </div>
       <fieldset disabled={isSubmitting} className="grid gap-4 sm:grid-cols-2">
         <FormField id="institution-contact-email" label="Email institusi" error={errors.email?.message}>

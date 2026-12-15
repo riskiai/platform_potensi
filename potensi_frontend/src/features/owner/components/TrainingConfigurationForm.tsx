@@ -4,6 +4,7 @@ import { FormField } from '@/components/shared/FormField'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { env } from '@/lib/env'
 import { trainingConfigSchema, type TrainingConfig } from '@/types/training'
 
 interface Props {
@@ -23,7 +24,7 @@ export function TrainingConfigurationForm({ onStart, busy }: Props) {
     try {
       await onStart(config)
     } catch (error) {
-      form.setError('root', { message: error instanceof Error ? error.message : 'Simulasi gagal dimulai.' })
+      form.setError('root', { message: error instanceof Error ? error.message : 'Training gagal dimulai.' })
     }
   })
 
@@ -43,7 +44,7 @@ export function TrainingConfigurationForm({ onStart, busy }: Props) {
           </FormField>
         </fieldset>
         {errors.root && <p role="alert" className="text-sm text-destructive">{errors.root.message}</p>}
-        <Button type="submit" disabled={busy} loading={isSubmitting}>Mulai simulasi</Button>
+        <Button type="submit" disabled={busy} loading={isSubmitting}>{env.useMock ? 'Mulai simulasi' : 'Mulai training'}</Button>
       </form>
     </Card>
   )

@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils'
 const SECTION_LINKS = [
   { label: 'Cara Kerja', hash: '#cara-kerja' },
   { label: 'Fitur', hash: '#fitur' },
-  { label: 'Track', hash: '#track' },
+  { label: 'Program & Track', hash: '#track' },
 ] as const
 
 const CURRENT_YEAR = new Date().getFullYear()
@@ -123,7 +123,7 @@ export function PublicLayout() {
             links={[
               { label: 'Cara Kerja', to: `${ROUTES.home}#cara-kerja` },
               { label: 'Fitur', to: `${ROUTES.home}#fitur` },
-              { label: 'Track Peminatan', to: `${ROUTES.home}#track` },
+              { label: 'Program & Track', to: `${ROUTES.home}#track` },
             ]}
           />
           <FooterColumn

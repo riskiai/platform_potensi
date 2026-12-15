@@ -5,9 +5,12 @@ use App\Http\Controllers\Api\AcademicTrackController;
 use App\Http\Controllers\Api\AssessmentController;
 use App\Http\Controllers\Api\AssessmentQuestionController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\InstitutionQuestionController;
 use App\Http\Controllers\Api\InstitutionRegistrationController;
 use App\Http\Controllers\Api\InstitutionSettingsController;
 use App\Http\Controllers\Api\ModelVersionController;
+use App\Http\Controllers\Api\OwnerQuestionTemplateController;
+use App\Http\Controllers\Api\OwnerRecommendationModelController;
 use App\Http\Controllers\Api\ParticipantAssessmentController;
 use App\Http\Controllers\Api\ParticipantController;
 use App\Http\Controllers\Api\ProgramDatasetController;
@@ -23,6 +26,7 @@ Route::get('/ping', fn () => response()->json([
 ]));
 
 Route::post('/login', [AuthController::class, 'login']);
+Route::post('/change-password', [AuthController::class, 'changePassword'])->middleware('throttle:10,1');
 Route::post('/institution-registrations', [InstitutionRegistrationController::class, 'submit']);
 Route::post('/institution-registrations/status', [InstitutionRegistrationController::class, 'checkStatus']);
 
@@ -43,6 +47,22 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/institution-requests', [InstitutionRegistrationController::class, 'index']);
     Route::post('/institution-requests/{registrationNumber}/review', [InstitutionRegistrationController::class, 'review']);
 
+    // Data Machine Learning Master (Platform Owner; read template/models juga terbuka untuk Admin Institusi)
+    Route::get('/question-templates', [OwnerQuestionTemplateController::class, 'index']);
+    Route::post('/owner/question-templates', [OwnerQuestionTemplateController::class, 'store']);
+    Route::put('/owner/question-templates/{template}', [OwnerQuestionTemplateController::class, 'update']);
+    Route::delete('/owner/question-templates/{template}', [OwnerQuestionTemplateController::class, 'destroy']);
+    Route::post('/owner/question-templates/{template}/questions', [OwnerQuestionTemplateController::class, 'storeQuestion']);
+    Route::put('/owner/question-templates/{template}/questions/{question}', [OwnerQuestionTemplateController::class, 'updateQuestion']);
+    Route::delete('/owner/question-templates/{template}/questions/{question}', [OwnerQuestionTemplateController::class, 'destroyQuestion']);
+
+    Route::get('/owner/models', [OwnerRecommendationModelController::class, 'index']);
+    Route::post('/owner/models', [OwnerRecommendationModelController::class, 'store']);
+    Route::put('/owner/models/{model}', [OwnerRecommendationModelController::class, 'update']);
+    Route::patch('/owner/models/{model}/status', [OwnerRecommendationModelController::class, 'setStatus']);
+    Route::delete('/owner/models/{model}', [OwnerRecommendationModelController::class, 'destroy']);
+    Route::post('/owner/models/simulate', [OwnerRecommendationModelController::class, 'simulate']);
+
     // Institution Settings
     Route::get('/institutions/{institution}/settings', [InstitutionSettingsController::class, 'show']);
     Route::put('/institutions/{institution}/settings', [InstitutionSettingsController::class, 'update']);
@@ -59,7 +79,15 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/institutions/{institution}/programs/{program}/tracks/{track}', [AcademicTrackController::class, 'update']);
     Route::delete('/institutions/{institution}/programs/{program}/tracks/{track}', [AcademicTrackController::class, 'destroy']);
 
-    // Assessments & Questions
+    // Bank Soal Institusi (per Program & Track Akademik)
+    Route::get('/institutions/{institution}/programs/{program}/question-bank', [InstitutionQuestionController::class, 'index']);
+    Route::post('/institutions/{institution}/programs/{program}/question-bank', [InstitutionQuestionController::class, 'store']);
+    Route::put('/institutions/{institution}/programs/{program}/question-bank/{question}', [InstitutionQuestionController::class, 'update']);
+    Route::delete('/institutions/{institution}/programs/{program}/question-bank/{question}', [InstitutionQuestionController::class, 'destroy']);
+    Route::delete('/institutions/{institution}/programs/{program}/question-bank', [InstitutionQuestionController::class, 'reset']);
+    Route::post('/institutions/{institution}/programs/{program}/question-bank/import-template', [InstitutionQuestionController::class, 'importTemplate']);
+
+    // Assessments & Legacy Questions
     Route::get('/institutions/{institution}/assessments/published', [AssessmentController::class, 'listPublished']);
     Route::get('/institutions/{institution}/programs/{program}/assessments', [AssessmentController::class, 'index']);
     Route::post('/institutions/{institution}/programs/{program}/assessments', [AssessmentController::class, 'store']);
@@ -71,7 +99,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/institutions/{institution}/programs/{program}/assessments/{assessment}/questions/{question}', [AssessmentQuestionController::class, 'update']);
     Route::delete('/institutions/{institution}/programs/{program}/assessments/{assessment}/questions/{question}', [AssessmentQuestionController::class, 'destroy']);
 
-    // Dataset, Training & Model Versioning
+    // Dataset, Training & Model Versioning (legacy endpoints preserved)
     Route::get('/institutions/{institution}/programs/{program}/dataset', [ProgramDatasetController::class, 'show']);
     Route::post('/institutions/{institution}/programs/{program}/dataset', [ProgramDatasetController::class, 'store']);
     Route::delete('/institutions/{institution}/programs/{program}/dataset', [ProgramDatasetController::class, 'destroy']);
@@ -87,6 +115,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/institutions/{institution}/participants', [ParticipantController::class, 'store']);
     Route::put('/institutions/{institution}/participants/{participant}', [ParticipantController::class, 'update']);
     Route::patch('/institutions/{institution}/participants/{participant}/status', [ParticipantController::class, 'setActive']);
+    Route::get('/institutions/{institution}/participants/{participant}/recommendations', [ParticipantController::class, 'recommendations']);
 
     // Participant Assessment Attempts, Results & History
     Route::get('/institutions/{institution}/attempts/history', [ParticipantAssessmentController::class, 'history']);

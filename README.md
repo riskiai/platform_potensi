@@ -1,59 +1,28 @@
-# Platform Potensi
+# Platform POTENSI
 
-Repositori utama proyek **Platform Potensi** untuk Tugas Kelompok mata kuliah *Perancangan dan Pengembangan Teknologi Informasi dan Komunikasi (PPPTIK)* - Universitas Siber Asia (UNSIA).
+**POTENSI** adalah platform **Sistem Rekomendasi Peminatan Akademik** berbasis web (multi-institusi) yang membantu institusi pendidikan memetakan minat akademik mahasiswa secara terukur menggunakan metode **Weighted Cosine Similarity**.
 
----
-
-## 📁 Struktur Folder Proyek
-
-```text
-platform_potensi/
-├── potensi_backend/             # Backend REST API (Laravel 11/12 + PHP 8.3)
-│   ├── app/
-│   ├── routes/
-│   ├── .env                     # Environment utama backend
-│   └── Dockerfile.dev & Dockerfile
-│
-├── potensi_frontend/            # Frontend Client SPA (React.js + Vite)
-│   ├── src/
-│   ├── .env                     # Environment utama frontend
-│   └── Dockerfile.dev & Dockerfile
-│
-├── docker/                      # Pembungkus konfigurasi Docker
-│   ├── docker-compose.dev.yml   # Mode Development (Live reload HMR)
-│   ├── docker-compose.prod.yml  # Mode Production (Optimized Nginx + Opcache)
-│   └── README.md                # Panduan penggunaan Docker
-│
-└── docs_platform_potensi/       # Dokumentasi proyek (Proposal, analisis, perancangan, API spec)
-```
+Dikembangkan sebagai proyek Tugas Kelompok mata kuliah *Perancangan dan Pengembangan Teknologi Informasi dan Komunikasi (PPPTIK)* — **Universitas Siber Asia (UNSIA)**.
 
 ---
 
-## ⚡ Cara Menjalankan
+## Alur Bisnis
 
-### 1. Menjalankan secara Lokal (Tanpa Docker)
-- **Backend**:
-  ```powershell
-  cd potensi_backend
-  php artisan serve
-  ```
-  *(Berjalan di http://127.0.0.1:8000)*
+1. **Pendaftaran Institusi** — Institusi mengajukan kemitraan secara online dan menerima akses akun admin melalui email setelah disetujui.
+2. **Pengaturan Assessment** — Admin institusi mengelola program akademik, track peminatan, bank soal (mandiri atau dari template), serta daftar peserta.
+3. **Pengerjaan Kuesioner** — Peserta mengisi kuesioner minat berskala `1–5` secara daring sesuai program akademiknya.
+4. **Rekomendasi Peminatan** — Sistem menghitung kecocokan jawaban terhadap tiap track menggunakan *Cosine Similarity* dan menyajikan hasil rekomendasi secara otomatis.
 
-- **Frontend**:
-  ```powershell
-  cd potensi_frontend
-  npm run dev
-  ```
-  *(Berjalan di http://localhost:5180)*
+---
 
-### 2. Menjalankan via Docker
-Environment dimuat otomatis dari file `.env` masing-masing platform (`potensi_backend/.env` dan `potensi_frontend/.env`).
+## Peran Pengguna
 
-- **Mode Development**:
-  ```powershell
-  docker compose -f docker/docker-compose.dev.yml up -d --build
-  ```
-- **Mode Production**:
-  ```powershell
-  docker compose -f docker/docker-compose.prod.yml up -d --build
-  ```
+- **Platform Owner** — Menyetujui pendaftaran institusi, mengelola institusi mitra, menyediakan template bank soal standar, dan mengelola versi model rekomendasi.
+- **Admin Institusi** — Mengelola profil institusi, program studi, track peminatan, bank soal, peserta, publikasi assessment, serta meninjau detail hasil rekomendasi peserta.
+- **Peserta** — Mengikuti assessment yang ditugaskan, melihat hasil rekomendasi peminatan utama beserta panduannya, dan mengakses riwayat pengerjaan.
+
+---
+
+## Cakupan & Studi Kasus Awal
+
+Platform dirancang **fleksibel untuk berbagai institusi dan program studi**. Sebagai implementasi uji coba awal, POTENSI diterapkan pada **Program Studi Informatika — Universitas Siber Asia (UNSIA)** dengan dua track peminatan: **Data Science** dan **Networking**.
